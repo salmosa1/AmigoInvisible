@@ -1,12 +1,13 @@
 # Amigo Invisible — Documento de alcance
 
-> Versión 1.2 · 19/12/2026 · Estado: **pendiente de confirmar el código de organizador (§6)**
+> Versión 1.3 · 19/12/2026 · Estado: **aprobado; fases 1 y 2 hechas**
 >
 > Historial: 0.1 propuesta inicial · 0.2 todo gratis y envío asistido ·
 > 0.3 exclusiones en uno o dos sentidos y "no repetir" · 1.0 alojamiento en
 > Cloudflare (servidor gratuito) · **1.1 cifrado de extremo a extremo: el
 > servidor no puede leer ningún dato personal** · **1.2 código de
-> organizador para recuperar el sorteo sin guardar enlaces**.
+> organizador para recuperar el sorteo sin guardar enlaces** · **1.3 ajustes
+> técnicos tras la fase 2 (Workers en lugar de Pages, SvelteKit 3)**.
 
 ## 1. Objetivo
 
@@ -159,9 +160,9 @@ amigo invisible.
 | Pieza | Elección | Motivo |
 |---|---|---|
 | Lenguaje | TypeScript | Un solo lenguaje en web y servidor. |
-| Framework | SvelteKit | Web y servidor en un mismo proyecto; ligero y rápido en móviles. |
-| Alojamiento | Cloudflare Pages (con funciones de servidor) | Gratis; se publica solo al subir cambios a GitHub. |
-| Base de datos | Cloudflare D1 (SQLite) | Gratis e integrada con lo anterior. |
+| Framework | SvelteKit 3 (Svelte 5) | Web y servidor en un mismo proyecto; ligero y rápido en móviles. |
+| Alojamiento | Cloudflare Workers (con los archivos de la web incluidos) | Gratis; se publica solo al subir cambios a GitHub. Cloudflare recomienda Workers para proyectos nuevos. |
+| Base de datos | Cloudflare D1 (SQLite) | Gratis e integrada con lo anterior. Las tablas se crean solas la primera vez: no hay que ejecutar migraciones a mano. |
 | Cifrado | Web Crypto API del navegador (AES-256-GCM, SHA-256) | Estándar, incluido en todos los navegadores, sin librerías externas. |
 | Envío | Menú de compartir del móvil (Web Share API), enlaces `wa.me` y `mailto:` | Gratis, todos los canales. |
 | Tests | Vitest | Sobre todo para el algoritmo de sorteo. |
@@ -179,6 +180,10 @@ fechas y estados):
 - **tarjeta**: id aleatorio, sorteo_id, **resultado cifrado** (nombre del
   participante, a quién regala, presupuesto, fecha, mensaje), enviado_en,
   visto_en.
+
+Además, cada sorteo lleva un número de **versión** que sube con cada cambio:
+si dos dispositivos editan a la vez, el segundo recibe un aviso en lugar de
+pisar los cambios del primero.
 
 "No repetir" funciona dentro del navegador del organizador: al crear un
 sorteo a partir de otro, descifra el anterior, copia participantes y
@@ -269,10 +274,10 @@ Pasos (te guiaré en cada uno cuando lleguemos):
    cambio que suba se publica solo.
 3. Crear la base de datos D1 y enlazarla (unos clics; te diré cuáles).
 4. Mientras tanto la app ya funciona en una dirección gratuita del tipo
-   `amigoinvisible.pages.dev`.
+   `amigoinvisible.<tu-usuario>.workers.dev`.
 5. Para usar tu dominio: en Cloudflare añadir `amigo.tudominio.es` como
    dominio personalizado, y en el panel de IONOS → Dominios → DNS añadir
-   **un** registro `CNAME`: nombre `amigo`, valor `amigoinvisible.pages.dev`.
+   **un** registro `CNAME`: nombre `amigo`, valor la dirección `workers.dev` de la app.
    El candado HTTPS se activa solo.
 
 ## 8. Requisitos no funcionales
@@ -290,8 +295,9 @@ Pasos (te guiaré en cada uno cuando lleguemos):
 
 1. **Núcleo (hecho):** algoritmo de sorteo con exclusiones y "no repetir", y módulo
    de cifrado, con tests.
-2. **Web:** crear sorteo, participantes, exclusiones, sortear, página del
-   participante, base de datos (en local).
+2. **Web (hecho):** crear sorteo, participantes, exclusiones, sortear, página
+   del participante, base de datos (en local), enlaces personales para copiar
+   y estado «visto».
 3. **Envío y estados:** botón "Enviar", WhatsApp y correo directos,
    estados pendiente / enviado / visto.
 4. **Año siguiente:** "Nuevo sorteo a partir de este" con "No repetir".

@@ -11,21 +11,46 @@ WhatsApp, Telegram, SMS o correo.
 | Fase | Estado |
 |---|---|
 | 1. Núcleo: sorteo y cifrado | ✅ hecho |
-| 2. Web | pendiente |
-| 3. Envío y estados | pendiente |
-| 4. Año siguiente | pendiente |
-| 5. Publicación | pendiente |
+| 2. Web: crear, participantes, exclusiones, sortear, enlaces personales | ✅ hecho |
+| 3. Envío (compartir, WhatsApp, correo) y estados | pendiente |
+| 4. Año siguiente («no repetir») | pendiente |
+| 5. Publicación en Cloudflare y dominio propio | pendiente |
 
 ## Desarrollo
 
+Requiere Node 22.17 o superior.
+
 ```bash
 npm install
-npm test          # pruebas del sorteo y del cifrado
-npm run typecheck
+npm run dev        # http://127.0.0.1:5173 (base de datos D1 local, se crea sola)
+npm test           # pruebas del sorteo, el cifrado y la API
+npm run typecheck  # compila y comprueba tipos (también de los .svelte)
 ```
 
-Código del núcleo, en `src/lib/core/`:
+Prueba completa en un navegador (necesita Playwright instalado y `npm run dev` en marcha):
 
-- `draw.ts`: sorteo con exclusiones y "no repetir" (siempre encuentra solución si existe).
-- `crypto.ts`: cifrado AES-256-GCM, código de organizador y derivación de llaves.
-- `random.ts`: aleatoriedad criptográfica sin sesgo.
+```bash
+npm run e2e
+```
+
+## Cómo está organizado
+
+```
+src/lib/core/      lógica pura, se ejecuta en el navegador
+  draw.ts          sorteo con exclusiones (siempre encuentra solución si existe)
+  crypto.ts        AES-256-GCM, código de organizador, derivación de llaves
+  sorteo.ts        edición del sorteo, tarjetas cifradas, mensajes de error
+  contact.ts       validación de móvil/correo
+src/lib/server/    API y almacenamiento: solo ven texto cifrado
+src/lib/client/    sesión del organizador (guarda cada cambio cifrado) y llamadas a la API
+src/routes/        pantallas: inicio, nuevo, abrir, panel, p/[id] (participante), api/
+```
+
+Los imports internos usan `#lib/…` (SvelteKit 3 sustituye a `$lib`).
+
+## Seguridad en una línea
+
+Los nombres, móviles, correos y resultados se cifran en el navegador; las
+llaves viajan en el código de organizador o tras el `#` del enlace de cada
+participante, así que el servidor nunca puede leerlos. Detalle en el §6 del
+[documento de alcance](docs/ALCANCE.md).
