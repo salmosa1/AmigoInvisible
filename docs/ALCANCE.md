@@ -1,6 +1,10 @@
 # Amigo Invisible — Documento de alcance
 
-> Versión 0.2 · 19/12/2026 · Estado: **borrador para revisar**
+> Versión 0.3 · 19/12/2026 · Estado: **borrador para revisar**
+>
+> Cambios respecto a la 0.2: exclusiones en un sentido o en los dos, y no
+> repetir el resultado del sorteo anterior (entra en el alcance). El
+> alojamiento queda pendiente de decidir (§5).
 >
 > Cambios respecto a la 0.1: todo gratis, envío asistido por todos los canales,
 > exclusiones simplificadas (siempre en los dos sentidos), el organizador
@@ -46,10 +50,11 @@ la familia lo entienda sin explicaciones.
   **"Yo también participo"**, activado por defecto.
 
 **Exclusiones**
-- Una sola acción: **"Estos dos no pueden tocarse"**. Se eligen dos
-  personas y ya está.
-- Siempre se aplica en los dos sentidos: si Ana y Luis están excluidos, ni Ana
-  regala a Luis ni Luis a Ana. No hay más opciones que configurar.
+- Una sola acción: **"Ana no puede regalar a Luis"**, eligiendo las dos
+  personas, con la casilla **"y Luis tampoco a Ana"** marcada por defecto.
+  Si se desmarca, la exclusión vale solo en un sentido.
+- En la lista se ve de forma clara: `Ana ⇄ Luis` (los dos sentidos) o
+  `Ana → Luis` (solo uno).
 - Si las exclusiones hacen imposible el sorteo, la app lo dice con un mensaje
   claro ("Con estas exclusiones no hay forma de repartir, quita alguna").
 
@@ -59,6 +64,15 @@ la familia lo entienda sin explicaciones.
 - Aleatoriedad criptográfica del navegador (no `Math.random`).
 - Si existe una solución, la encuentra siempre.
 - Botón "Volver a sortear" mientras no se haya enviado nada.
+
+**No repetir el sorteo anterior**
+- En un sorteo ya hecho, botón **"Nuevo sorteo a partir de este"** (p. ej. el
+  año siguiente): copia participantes y exclusiones, y se pueden añadir o
+  quitar personas.
+- Opción **"No repetir lo del año pasado"**, activada por defecto: si Ana
+  regaló a Luis, este año no le puede volver a tocar Luis.
+- Si con esa restricción no hay forma de repartir, la app lo avisa y ofrece
+  sortear permitiendo repeticiones.
 
 **Envío asistido (gratis)**
 - Tras sortear, se ve la lista de participantes y junto a cada uno un botón
@@ -92,8 +106,7 @@ la familia lo entienda sin explicaciones.
 - Envío automático (correo, SMS o WhatsApp sin que nadie pulse "enviar").
   Todos los canales automáticos que no requieren trámites piden algo de
   configuración, y el envío asistido cubre todos los canales gratis.
-- Saber si el participante **ha abierto** su enlace (ver §5).
-- Evitar repetir parejas del año anterior.
+- Saber si el participante **ha abierto** su enlace (depende de §5).
 - App nativa, listas de deseos, chat anónimo, varios idiomas.
 
 ## 4. Flujo de uso
@@ -112,7 +125,10 @@ Organizador (en su móvil)                     Participante
                                                   → "Te toca regalar a LUIS 🎁"
 ```
 
-## 5. Decisión técnica: app sin servidor
+## 5. Decisión técnica: dónde vive la app
+
+> **Pendiente de decidir.** Hay tres opciones (ver §5.1); la de abajo es la
+> versión sin servidor.
 
 Como todo es gratis y asistido, **no hace falta servidor ni base de datos**:
 
@@ -141,6 +157,17 @@ nadie en ningún servidor, y es lo más fácil de publicar.
 
 Si en el futuro se quisiera saber quién ha abierto su enlace, se puede
 añadir un pequeño servidor gratuito sin cambiar la experiencia de uso.
+
+### 5.1 Opciones de alojamiento
+
+| Opción | Coste aprox. | Datos guardados | Ventajas | Inconvenientes |
+|---|---|---|---|---|
+| **A. Sin servidor** (GitHub Pages) | 0 € | En el móvil del organizador | Lo más simple; nada que mantener | No se sabe quién abrió su enlace; el historial para "no repetir" depende de no cambiar de móvil |
+| **B. Servidor gratuito** (Cloudflare Workers + base de datos D1) | 0 € (límites gratuitos de sobra para este uso) | En la nube | Historial seguro para "no repetir", marca de "visto", gestionar el sorteo desde cualquier dispositivo | Algo más de código; datos personales en un servidor |
+| **C. Hosting de IONOS** (plan con PHP + MySQL) | Desde ~1 €/mes de entrada; sube al renovar | En IONOS | Todo en el mismo proveedor que el dominio | De pago; obliga a PHP; más trabajo de mantenimiento |
+
+Con las opciones A y B el dominio de IONOS se usa igual: solo se añade un
+registro DNS apuntando al alojamiento gratuito.
 
 ### Tecnología
 
@@ -192,7 +219,6 @@ tanto, la app funcionará igualmente en `salmosa1.github.io/amigoinvisible`.
 
 ## 9. Preguntas abiertas
 
-1. ¿Te parece bien la app **sin servidor** (§5), sabiendo que no se podrá ver
-   quién ha abierto su enlace?
+1. ¿Qué opción de alojamiento prefieres (§5.1)?
 2. ¿Qué subdominio quieres usar? (p. ej. `amigo.tudominio.es`). Me basta con
    saberlo cuando lleguemos a la fase 4.
