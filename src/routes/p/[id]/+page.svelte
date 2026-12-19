@@ -5,7 +5,7 @@
   import type { CardPayload } from '#lib/core/sorteo.ts';
   import { onMount } from 'svelte';
 
-  let view = $state<'loading' | 'ready' | 'revealed' | 'broken' | 'missing'>('loading');
+  let view = $state<'loading' | 'ready' | 'revealed' | 'broken' | 'missing' | 'busy'>('loading');
   let card = $state<CardPayload>();
 
   onMount(async () => {
@@ -18,7 +18,8 @@
       card = await decryptJson<CardPayload>(key, remote.data, id);
       view = 'ready';
     } catch (e) {
-      view = e instanceof Error && 'status' in e && (e as { status: number }).status === 404 ? 'missing' : 'broken';
+      const status = e instanceof Error && 'status' in e ? (e as { status: number }).status : 0;
+      view = status === 404 ? 'missing' : status === 429 ? 'busy' : 'broken';
     }
   });
 
@@ -37,6 +38,8 @@
     <div class="notice warn" role="alert">
       Este enlace está incompleto o no es válido. Pídele a quien te lo envió que lo copie entero.
     </div>
+  {:else if view === 'busy'}
+    <div class="notice warn" role="alert">Hay demasiadas visitas seguidas. Espera un minuto y recarga la página.</div>
   {:else if view === 'missing'}
     <div class="notice warn" role="alert">
       Este enlace ya no sirve: el sorteo se ha repetido o se ha borrado. Pídele a quien lo organiza uno nuevo.

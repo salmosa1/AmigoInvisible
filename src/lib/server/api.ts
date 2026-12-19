@@ -126,3 +126,12 @@ export async function markSeen(store: Store, id: string, now: number): Promise<A
   await store.markSeen(id, now);
   return json(200, {});
 }
+
+/**
+ * Borrado automático: de vez en cuando (1 de cada 50 creaciones) elimina los sorteos
+ * sin actividad en 18 meses. Evita tener que programar una tarea aparte.
+ */
+export async function maybePurge(store: Store, now: number, random: () => number = Math.random): Promise<number> {
+  if (random() >= 0.02) return 0;
+  return store.purge(now - LIMITS.retentionMs);
+}

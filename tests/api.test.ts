@@ -7,6 +7,7 @@ import {
   getSorteo,
   getTarjeta,
   markSeen,
+  maybePurge,
   markSent,
   updateSorteo,
 } from '../src/lib/server/api';
@@ -186,5 +187,21 @@ describe('borrado automático', () => {
     const later = NOW + LIMITS.retentionMs + 1;
     expect(await store.purge(later - LIMITS.retentionMs)).toBe(1);
     expect((await getSorteo(store, keys.sorteoId)).status).toBe(404);
+  });
+});
+
+describe('borrado oportunista', () => {
+  it('solo actúa con probabilidad 1/50 y borra lo caducado', async () => {
+    await create();
+    const later = NOW + LIMITS.retentionMs + 1;
+    expect(await maybePurge(store, later, () => 0.5)).toBe(0); // no toca
+    expect((await getSorteo(store, keys.sorteoId)).status).toBe(200);
+    expect(await maybePurge(store, later, () => 0.01)).toBe(1); // toca
+    expect((await getSorteo(store, keys.sorteoId)).status).toBe(404);
+  });
+  it('no borra sorteos con actividad reciente', async () => {
+    await create();
+    expect(await maybePurge(store, NOW + 1000, () => 0)).toBe(0);
+    expect((await getSorteo(store, keys.sorteoId)).status).toBe(200);
   });
 });

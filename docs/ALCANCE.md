@@ -1,6 +1,6 @@
 # Amigo Invisible — Documento de alcance
 
-> Versión 1.5 · 19/12/2026 · Estado: **aprobado; fases 1 a 4 hechas**
+> Versión 1.6 · 19/12/2026 · Estado: **aprobado; fases 1 a 4 hechas, fase 5 en curso**
 >
 > Historial: 0.1 propuesta inicial · 0.2 todo gratis y envío asistido ·
 > 0.3 exclusiones en uno o dos sentidos y "no repetir" · 1.0 alojamiento en
@@ -8,7 +8,8 @@
 > servidor no puede leer ningún dato personal** · **1.2 código de
 > organizador para recuperar el sorteo sin guardar enlaces** · **1.3 ajustes
 > técnicos tras la fase 2 (Workers en lugar de Pages, SvelteKit 3)** · **1.4
-> envío con un toque (fase 3)** · **1.5 otro año / no repetir (fase 4)**.
+> envío con un toque (fase 3)** · **1.5 otro año / no repetir (fase 4)** · **1.6 límite de
+> peticiones, borrado automático y corrección sobre el dominio (fase 5)**.
 
 ## 1. Objetivo
 
@@ -274,23 +275,22 @@ resultados.
 
 ## 7. Dominio de 1&1 (IONOS) y publicación
 
-El dominio de IONOS se queda en IONOS; solo se usa para dar a la app una
-dirección bonita, por ejemplo `amigo.tudominio.es`. No se toca nada de lo que
-ya tengas (web, correo).
+> **Corrección (v1.6):** en versiones anteriores decía que bastaba un registro
+> `CNAME` en IONOS apuntando a la dirección gratuita de Cloudflare. **No es
+> así para un Worker**: Cloudflare solo sirve un dominio propio si el DNS de
+> ese dominio está gestionado por Cloudflare. Las opciones reales son:
+>
+> - **A. Pasar el DNS del dominio a Cloudflare** (gratis). El dominio sigue
+>   registrado y pagado en IONOS; solo se cambian los *servidores de nombres*
+>   en el panel de IONOS. Cloudflare importa los registros existentes (web,
+>   correo…) y hay que revisar que estén todos antes de cambiar. Permite
+>   `amigoinvisible.morsaapps.com`, con candado HTTPS automático.
+> - **B. Usar la dirección gratuita** `amigoinvisible.<cuenta>.workers.dev`,
+>   sin tocar nada del dominio. Se puede pasar a A más adelante.
 
-Pasos (te guiaré en cada uno cuando lleguemos):
-
-1. **Crear una cuenta gratuita en Cloudflare** (correo y contraseña; no pide
-   tarjeta). Esto lo tienes que hacer tú.
-2. En Cloudflare, conectar el repositorio de GitHub. A partir de ahí, cada
-   cambio que suba se publica solo.
-3. Crear la base de datos D1 y enlazarla (unos clics; te diré cuáles).
-4. Mientras tanto la app ya funciona en una dirección gratuita del tipo
-   `amigoinvisible.<tu-usuario>.workers.dev`.
-5. Para usar tu dominio: en Cloudflare añadir `amigo.tudominio.es` como
-   dominio personalizado, y en el panel de IONOS → Dominios → DNS añadir
-   **un** registro `CNAME`: nombre `amigo`, valor la dirección `workers.dev` de la app.
-   El candado HTTPS se activa solo.
+La publicación se hace con `npx cf deploy` (construye la web, crea la base de
+datos D1 y los límites de peticiones, y sube todo). Ya está validada en seco
+(`--dry-run`). Detalle paso a paso en [PUBLICAR.md](PUBLICAR.md).
 
 ## 8. Requisitos no funcionales
 
