@@ -14,7 +14,8 @@ WhatsApp, Telegram, SMS o correo.
 | 2. Web: crear, participantes, exclusiones, sortear, enlaces personales | ✅ hecho |
 | 3. Envío con un toque (WhatsApp, Telegram, SMS, correo) y estados | ✅ hecho |
 | 4. Año siguiente («no repetir») | ✅ hecho |
-| 5. Publicación en Cloudflare y dominio propio | pendiente |
+| 5. Publicación en Cloudflare | ✅ https://amigoinvisible.morsaapps.workers.dev |
+| 5b. Dominio propio (`amigoinvisible.morsaapps.com`) | pendiente de decidir, ver [docs/PUBLICAR.md](docs/PUBLICAR.md) |
 
 ## Desarrollo
 
@@ -32,6 +33,8 @@ Prueba completa en un navegador (necesita Playwright instalado y `npm run dev` e
 ```bash
 npm run e2e
 ```
+
+Publicar: ver [docs/PUBLICAR.md](docs/PUBLICAR.md).
 
 ## Cómo está organizado
 

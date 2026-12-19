@@ -1,6 +1,6 @@
 # Amigo Invisible — Documento de alcance
 
-> Versión 1.6 · 19/12/2026 · Estado: **aprobado; fases 1 a 4 hechas, fase 5 en curso**
+> Versión 1.6 · 19/12/2026 · Estado: **aprobado; publicada en la dirección gratuita; falta el dominio propio**
 >
 > Historial: 0.1 propuesta inicial · 0.2 todo gratis y envío asistido ·
 > 0.3 exclusiones en uno o dos sentidos y "no repetir" · 1.0 alojamiento en
@@ -288,9 +288,8 @@ resultados.
 > - **B. Usar la dirección gratuita** `amigoinvisible.<cuenta>.workers.dev`,
 >   sin tocar nada del dominio. Se puede pasar a A más adelante.
 
-La publicación se hace con `npx cf deploy` (construye la web, crea la base de
-datos D1 y los límites de peticiones, y sube todo). Ya está validada en seco
-(`--dry-run`). Detalle paso a paso en [PUBLICAR.md](PUBLICAR.md).
+La app está publicada en **https://amigoinvisible.morsaapps.workers.dev**.
+Cómo se publica y qué hay creado en Cloudflare: [PUBLICAR.md](PUBLICAR.md).
 
 ## 8. Requisitos no funcionales
 
