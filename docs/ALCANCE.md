@@ -62,6 +62,9 @@ la familia lo entienda sin explicaciones.
   Si se desmarca, la exclusión vale solo en un sentido.
 - En la lista se ve de forma clara: `Ana ⇄ Luis` (los dos sentidos) o
   `Ana → Luis` (solo uno).
+- Con solo 3 personas, una exclusión en los dos sentidos hace imposible el
+  sorteo (la app lo explica y sugiere dejarla en un solo sentido o añadir
+  gente).
 - Si las exclusiones hacen imposible el sorteo, la app lo dice con un mensaje
   claro ("Con estas exclusiones no hay forma de repartir, quita alguna").
 
@@ -203,7 +206,7 @@ resultados.
   mismo código salen también el identificador del sorteo y la llave de
   escritura, así que el código basta para encontrarlo y abrirlo, y el servidor
   nunca lo recibe.
-  - El código tiene unos 80 bits de azar (16 caracteres de un alfabeto de 32,
+  - El código tiene unos 80 bits de azar (16 caracteres de un alfabeto de 31,
     generados por el navegador, no elegidos por el usuario). Aunque alguien
     robara la base de datos, probar todos los códigos posibles con ese cálculo
     lento llevaría millones de años incluso con muchísimas máquinas.
@@ -285,7 +288,7 @@ Pasos (te guiaré en cada uno cuando lleguemos):
 
 ## 9. Plan por fases
 
-1. **Núcleo:** algoritmo de sorteo con exclusiones y "no repetir", y módulo
+1. **Núcleo (hecho):** algoritmo de sorteo con exclusiones y "no repetir", y módulo
    de cifrado, con tests.
 2. **Web:** crear sorteo, participantes, exclusiones, sortear, página del
    participante, base de datos (en local).
