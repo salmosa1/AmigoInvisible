@@ -1,0 +1,33 @@
+{
+  "name": "amigoinvisible",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Sorteo de amigo invisible con cifrado de extremo a extremo",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "npm run build --silent && svelte-check --tsconfig ./tsconfig.json",
+    "dev": "vite dev --host 127.0.0.1 --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "e2e": "node scripts/e2e.cjs"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-cloudflare": "^10.0.1",
+    "@sveltejs/kit": "^3.5.3",
+    "@sveltejs/ts-content-mapper": "^0.2.1",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@types/node": "^26.6.12",
+    "cf": "^1.2.0",
+    "svelte": "^5.61.1",
+    "svelte-check": "^4.8.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.176.0"
+  },
+  "imports": {
+    "#lib/*": "./src/lib/*"
+  }
+}
