@@ -1,9 +1,10 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
+  import CodeCard from '#lib/components/CodeCard.svelte';
   import { Session } from '#lib/client/session.svelte.ts';
-  import { clearCurrent, forget, getCurrent, remember } from '#lib/client/storage.ts';
+  import { clearCurrent, forget, getCurrent, remember, setCurrent } from '#lib/client/storage.ts';
   import { contactLabel, parseContact } from '#lib/core/contact.ts';
-  import { formatOrganizerCode } from '#lib/core/crypto.ts';
+  import { formatOrganizerCode, generateOrganizerCode } from '#lib/core/crypto.ts';
   import { MIN_PARTICIPANTS } from '#lib/core/draw.ts';
   import { buildShare } from '#lib/core/share.ts';
   import {
@@ -12,12 +13,15 @@
     addParticipant,
     cardLink,
     checkDrawable,
+    deriveNext,
     explainFailure,
+    failsOnlyBecauseOfPrevious,
     isDrawn,
     performDraw,
     removeExclusion,
     removeParticipant,
     resetDraw,
+    suggestNextName,
     updateDetails,
     updateParticipant,
   } from '#lib/core/sorteo.ts';
@@ -50,6 +54,15 @@
   let drawing = $state(false);
   let drawError = $state('');
 
+  // nuevo sorteo a partir de este
+  let showNext = $state(false);
+  let nextName = $state('');
+  let nextNoRepetir = $state(true);
+  let nextBusy = $state(false);
+  let nextError = $state('');
+  let newCode = $state('');
+  let pendingSession = $state<Session>();
+
   let presupuesto = $state('');
   let fecha = $state('');
   let mensaje = $state('');
@@ -79,19 +92,67 @@
           loadError = 'Este sorteo ya no existe (puede que se haya borrado).';
           return;
         }
-        session = s;
+        adopt(s);
         remember(code, s.data.nombre);
-        presupuesto = s.data.presupuesto ?? '';
-        fecha = s.data.fecha ?? '';
-        mensaje = s.data.mensaje ?? '';
         // refresca los estados "enviado / visto" mientras el panel está abierto
         timer = setInterval(() => {
-          if (document.visibilityState === 'visible' && s.data && isDrawn(s.data)) void s.refreshCards();
+          if (document.visibilityState === 'visible' && session && isDrawn(session.data)) void session.refreshCards();
         }, 15000);
       })
       .catch((e) => (loadError = e instanceof Error && e.message !== 'decrypt-failed' ? e.message : 'No se pudo abrir el sorteo.'));
     return () => clearInterval(timer);
   });
+
+  function adopt(s: Session) {
+    session = s;
+    presupuesto = s.data.presupuesto ?? '';
+    fecha = s.data.fecha ?? '';
+    mensaje = s.data.mensaje ?? '';
+    showNext = false;
+    drawError = '';
+    sendingId = null;
+  }
+
+  function openNext() {
+    if (!data) return;
+    nextName = suggestNextName(data.nombre);
+    nextNoRepetir = true;
+    nextError = '';
+    showNext = true;
+  }
+
+  async function createNext(e: SubmitEvent) {
+    e.preventDefault();
+    if (!data) return;
+    if (!nextName.trim()) return void (nextError = 'Ponle un nombre al nuevo sorteo');
+    nextBusy = true;
+    nextError = '';
+    try {
+      const code = generateOrganizerCode();
+      const created = await Session.create(code, deriveNext(data, { nombre: nextName, noRepetir: nextNoRepetir }));
+      remember(created.code, created.data.nombre);
+      setCurrent(created.code);
+      newCode = code;
+      pendingSession = created;
+    } catch (err) {
+      nextError = err instanceof Error ? err.message : 'No se pudo crear el sorteo';
+    } finally {
+      nextBusy = false;
+    }
+  }
+
+  function continueToNext() {
+    if (pendingSession) adopt(pendingSession);
+    pendingSession = undefined;
+    newCode = '';
+  }
+
+  /** Permite que alguien repita regalado del sorteo anterior (cuando no hay otra forma de repartir). */
+  function allowRepeats() {
+    if (!session || !data) return;
+    session.update({ ...data, noRepetir: false });
+    drawError = '';
+  }
 
   function add(e: SubmitEvent) {
     e.preventDefault();
@@ -274,6 +335,10 @@
   {#if loadError}
     <div class="notice warn" role="alert">{loadError}</div>
     <a class="btn" href="/">Volver al inicio</a>
+  {:else if newCode}
+    <h1>¡Nuevo sorteo creado!</h1>
+    <p class="muted">Es un sorteo distinto, con su propio código. El anterior sigue guardado en «Mis sorteos».</p>
+    <CodeCard code={newCode} nombre={nextName} oncontinue={continueToNext} />
   {:else if !session || !data}
     <p class="center"><span class="spinner"></span> Abriendo el sorteo…</p>
   {:else}
@@ -384,8 +449,23 @@
         {#if data.participants.length < MIN_PARTICIPANTS}
           <p class="muted">Añade al menos {MIN_PARTICIPANTS} personas para poder sortear.</p>
         {/if}
-        {#if drawable}<div class="notice warn" role="alert">{drawable}</div>{/if}
-        {#if drawError}<div class="notice warn" role="alert">{drawError}</div>{/if}
+        {#if data.anterior}
+          <label class="check">
+            <input
+              type="checkbox"
+              checked={data.noRepetir !== false}
+              onchange={(e) => session && data && session.update({ ...data, noRepetir: e.currentTarget.checked })}
+            />
+            <span>No repetir lo del sorteo anterior<br /><span class="muted">«{data.anterior.nombre}»</span></span>
+          </label>
+        {/if}
+        {#if drawable}
+          <div class="notice warn" role="alert">{drawable}</div>
+          {#if failsOnlyBecauseOfPrevious(data)}
+            <button class="btn big" style="margin-bottom: 0.7rem" onclick={allowRepeats}>Permitir repeticiones</button>
+          {/if}
+        {/if}
+        {#if drawError && drawError !== drawable}<div class="notice warn" role="alert">{drawError}</div>{/if}
         <button class="btn primary big" disabled={drawing || data.participants.length < MIN_PARTICIPANTS || !!drawable} onclick={sortear}>
           {#if drawing}<span class="spinner"></span> Sorteando…{:else}🎲 Sortear{/if}
         </button>
@@ -448,6 +528,28 @@
         <button class="btn big" onclick={again}>🔁 Volver a sortear</button>
         <button class="btn big" onclick={backToEdit}>✏️ Cambiar participantes o exclusiones</button>
       </div>
+
+      <section class="card" style="margin-top: 1.2rem">
+        <h2>📅 ¿Otro año?</h2>
+        <p class="muted">Crea un sorteo nuevo con la misma gente y exclusiones, y evita que a nadie le vuelva a tocar la misma persona.</p>
+        {#if showNext}
+          <form class="stack" onsubmit={createNext}>
+            <label for="next-name">Nombre del nuevo sorteo</label>
+            <input id="next-name" type="text" maxlength="60" bind:value={nextName} />
+            <label class="check">
+              <input type="checkbox" bind:checked={nextNoRepetir} />
+              No repetir lo de este sorteo
+            </label>
+            {#if nextError}<div class="notice warn" role="alert">{nextError}</div>{/if}
+            <div class="row">
+              <button class="btn primary grow" disabled={nextBusy}>{#if nextBusy}<span class="spinner"></span> Creando…{:else}Crear nuevo sorteo{/if}</button>
+              <button type="button" class="btn" onclick={() => (showNext = false)}>Cancelar</button>
+            </div>
+          </form>
+        {:else}
+          <button class="btn big" onclick={openNext}>Nuevo sorteo a partir de este</button>
+        {/if}
+      </section>
     {/if}
 
     <p class="center" style="margin-top: 2rem"><button class="btn small danger" onclick={deleteAll}>Borrar este sorteo</button></p>

@@ -4,16 +4,20 @@ import { decryptJson, importCardKey } from '../src/lib/core/crypto';
 import {
   type CardPayload,
   type SorteoData,
+  activePrevious,
   addExclusion,
   addParticipant,
   cardLink,
   checkDrawable,
+  deriveNext,
   explainFailure,
+  failsOnlyBecauseOfPrevious,
   isDrawn,
   newSorteo,
   performDraw,
   removeExclusion,
   removeParticipant,
+  suggestNextName,
   updateDetails,
   updateParticipant,
 } from '../src/lib/core/sorteo';
@@ -194,4 +198,103 @@ describe('performDraw', () => {
     expect(out.ok).toBe(true);
     expect(performance.now() - t0).toBeLessThan(5000);
   }, 15000);
+});
+
+describe('nuevo sorteo a partir de otro (no repetir)', () => {
+  const drawn = async (names: string[], organizer = 'Ana') => {
+    const out = await performDraw(build(names, organizer));
+    if (!out.ok) throw new Error(out.message);
+    return out.data;
+  };
+
+  it('sugiere el año siguiente en el nombre', () => {
+    expect(suggestNextName('Navidad 2026')).toBe('Navidad 2027');
+    expect(suggestNextName('Familia 2099 y 2026')).toBe('Familia 2100 y 2026');
+    expect(suggestNextName('Navidad familia')).toBe('Navidad familia');
+  });
+
+  it('copia gente y exclusiones, sin enlaces ni fecha, y guarda el sorteo anterior', async () => {
+    let d = build(['Luis', 'Eva', 'Pepe'], 'Ana');
+    d = (addExclusion(d, id(d, 'Ana'), id(d, 'Luis'), true) as { ok: true; data: SorteoData }).data;
+    d = updateDetails(d, { nombre: 'Navidad 2026', presupuesto: '20', fecha: '2026-12-24', mensaje: 'Hola' });
+    const out = await performDraw(d);
+    if (!out.ok) throw new Error(out.message);
+    const next = deriveNext(out.data, { nombre: ' Navidad 2027 ', noRepetir: true });
+    expect(next.nombre).toBe('Navidad 2027');
+    expect(next.participants.map((p) => p.id)).toEqual(out.data.participants.map((p) => p.id));
+    expect(next.participants.every((p) => !p.cardId && !p.cardKey)).toBe(true);
+    expect(next.exclusions).toEqual(out.data.exclusions);
+    expect(next.presupuesto).toBe('20');
+    expect(next.mensaje).toBe('Hola');
+    expect(next.fecha).toBeUndefined();
+    expect(isDrawn(next)).toBe(false);
+    expect(next.anterior?.assignments).toEqual(out.data.assignments);
+    expect(next.anterior?.nombre).toBe('Navidad 2026');
+  });
+
+  it('el sorteo siguiente nunca repite al anterior, durante varios años', async () => {
+    let d = await drawn(['Luis', 'Eva', 'Pepe', 'Marta']);
+    for (let year = 0; year < 6; year++) {
+      const next = deriveNext(d, { nombre: 'X', noRepetir: true });
+      const out = await performDraw(next);
+      if (!out.ok) throw new Error(out.message);
+      for (const a of out.data.assignments!) {
+        expect(d.assignments!.some((b) => b.giver === a.giver && b.receiver === a.receiver)).toBe(false);
+      }
+      d = out.data;
+    }
+  });
+
+  it('con noRepetir desactivado sí puede repetir', async () => {
+    const d = await drawn(['Luis', 'Eva', 'Pepe']);
+    const next = deriveNext(d, { nombre: 'X', noRepetir: false });
+    expect(activePrevious(next)).toEqual([]);
+    let repeated = false;
+    for (let t = 0; t < 60 && !repeated; t++) {
+      const out = await performDraw(next);
+      if (!out.ok) throw new Error();
+      repeated = out.data.assignments!.some((a) => d.assignments!.some((b) => b.giver === a.giver && b.receiver === a.receiver));
+    }
+    expect(repeated).toBe(true);
+  });
+
+  it('quien entra o sale no estorba: solo cuentan los que siguen', async () => {
+    const d = await drawn(['Luis', 'Eva', 'Pepe', 'Marta']);
+    let next = deriveNext(d, { nombre: 'X', noRepetir: true });
+    next = removeParticipant(next, id(next, 'Marta'));
+    next = (addParticipant(next, 'Nuevo') as { ok: true; data: SorteoData }).data;
+    const prev = activePrevious(next);
+    const ids = new Set(next.participants.map((p) => p.id));
+    expect(prev.every((a) => ids.has(a.giver) && ids.has(a.receiver))).toBe(true);
+    const out = await performDraw(next);
+    expect(out.ok).toBe(true);
+  });
+
+  it('si no repetir lo hace imposible, lo explica y permite relajarlo', async () => {
+    // Con 3 personas y una exclusión de un sentido, solo hay un ciclo posible: el segundo año es imposible sin repetir.
+    let d = build(['Luis', 'Eva'], 'Ana');
+    d = (addExclusion(d, id(d, 'Ana'), id(d, 'Luis'), false) as { ok: true; data: SorteoData }).data;
+    const first = await performDraw(d);
+    if (!first.ok) throw new Error(first.message);
+    const next = deriveNext(first.data, { nombre: 'X', noRepetir: true });
+    const out = await performDraw(next);
+    expect(out.ok).toBe(false);
+    if (out.ok) return;
+    expect(out.canRelax).toBe(true);
+    expect(out.message).toMatch(/sin repetir lo del año pasado/);
+    expect(failsOnlyBecauseOfPrevious(next)).toBe(true);
+    expect(checkDrawable(next).ok).toBe(false);
+
+    const relaxed = { ...next, noRepetir: false };
+    expect(failsOnlyBecauseOfPrevious(relaxed)).toBe(false);
+    expect((await performDraw(relaxed)).ok).toBe(true);
+  });
+
+  it('si falla por otra causa, no ofrece relajar', async () => {
+    let d = build(['Luis', 'Eva'], 'Ana');
+    d = (addExclusion(d, id(d, 'Ana'), id(d, 'Luis'), true) as { ok: true; data: SorteoData }).data; // imposible con 3
+    const next = deriveNext({ ...d, assignments: [{ giver: id(d, 'Ana'), receiver: id(d, 'Eva') }] }, { nombre: 'X', noRepetir: true });
+    const out = await performDraw(next);
+    expect(!out.ok && out.canRelax).toBe(false);
+  });
 });

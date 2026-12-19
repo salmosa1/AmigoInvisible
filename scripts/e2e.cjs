@@ -159,8 +159,13 @@ const SHOTS = process.env.SHOTS_DIR ?? require('node:os').tmpdir();
 
   // el servidor nunca vio nada en claro
   const all = apiBodies.join('\n') + apiUrls.join('\n');
+  // Las letras sueltas pueden aparecer por azar dentro de texto cifrado (base64url). Una fuga real
+  // aparecería como palabra independiente, así que se busca delimitada por caracteres que no son base64url.
+  const leaked = (text, secret) =>
+    new RegExp('(^|[^A-Za-z0-9_-])' + secret.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^A-Za-z0-9_-]|$)').exec(text);
   for (const secret of ['Ana', 'Luis', 'Eva', 'Pepe', 'Marta', 'Navidad', 'correo.com', '600112233', code.replace(/-/g, ''), code]) {
-    assert.ok(!all.includes(secret), 'el servidor recibió en claro: ' + secret);
+    const m = leaked(all, secret);
+    assert.ok(!m, 'el servidor recibió en claro: ' + secret + ' → ' + (m && all.slice(Math.max(0, m.index - 30), m.index + 40)));
   }
   console.log('Peticiones a la API:', apiUrls.length, '— ninguna con datos en claro');
 
@@ -195,6 +200,105 @@ const SHOTS = process.env.SHOTS_DIR ?? require('node:os').tmpdir();
   // enlace incompleto
   await old.goto(links.Eva.split('#')[0]);
   await old.getByText('incompleto').waitFor();
+
+
+  // ---------- Otro año: nuevo sorteo a partir de este ----------
+  async function newSorteo(pg, nombre, yo, otros) {
+    await pg.goto(BASE + '/nuevo');
+    await pg.getByLabel('¿Cómo se llama el sorteo?').fill(nombre);
+    await pg.getByLabel('Tu nombre').fill(yo);
+    await pg.getByRole('button', { name: 'Crear sorteo' }).click();
+    await pg.locator('.code').waitFor();
+    await pg.getByLabel('Ya lo he guardado').check();
+    await pg.getByRole('button', { name: 'Continuar' }).click();
+    await pg.getByText('¿Quién juega?').waitFor();
+    for (const n of otros) {
+      await pg.getByPlaceholder('Nombre').fill(n);
+      await pg.getByRole('button', { name: '＋ Añadir', exact: true }).click();
+      await pg.getByText(n, { exact: true }).first().waitFor();
+    }
+  }
+  // Devuelve { quién: a quién regala } abriendo el enlace de cada uno
+  async function collect(pg, nombres, yo) {
+    await pg.getByText('¡Sorteo hecho!').waitFor();
+    await pg.getByText('✓ Guardado y cifrado').waitFor();
+    const out = {};
+    for (const n of nombres) {
+      let link;
+      if (n === yo) link = await pg.getByRole('link', { name: 'Ver el mío' }).getAttribute('href');
+      else {
+        const li = pg.locator('li', { has: pg.getByText(n, { exact: true }) });
+        await li.getByRole('button', { name: /^(Enviar|Reenviar)$/ }).click();
+        await li.getByRole('button', { name: /Copiar mensaje/ }).click();
+        link = (await pg.evaluate(() => navigator.clipboard.readText())).match(/https?:\/\/\S+/)[0];
+        await li.getByRole('button', { name: /^(Enviar|Reenviar)$/ }).click(); // plegar
+      }
+      const c = await ctx.newPage();
+      await c.goto(link.startsWith('http') ? link : BASE + link);
+      await c.getByRole('button', { name: /Descubrir/ }).click();
+      await c.getByText('Te toca regalar a…').waitFor();
+      out[n] = (await c.locator('.reveal-name').innerText()).trim();
+      await c.close();
+    }
+    return out;
+  }
+
+  const team = ['Ana', 'Luis', 'Eva', 'Pepe'];
+  const pa = await ctx.newPage();
+  watch(pa);
+  await newSorteo(pa, 'Navidad 2026', 'Ana', ['Luis', 'Eva', 'Pepe']);
+  await pa.getByRole('button', { name: /Sortear/ }).click();
+  let previous = await collect(pa, team, 'Ana');
+  const history = [previous];
+  for (const year of [2027, 2028, 2029]) {
+    pa.once('dialog', (d) => d.accept());
+    await pa.getByRole('button', { name: 'Nuevo sorteo a partir de este' }).click();
+    const nameField = pa.getByLabel('Nombre del nuevo sorteo');
+    if (year === 2027) assert.equal(await nameField.inputValue(), 'Navidad 2027');
+    await nameField.fill(`Navidad ${year}`);
+    await pa.getByRole('button', { name: 'Crear nuevo sorteo' }).click();
+    await pa.getByText('¡Nuevo sorteo creado!').waitFor();
+    const newCode = (await pa.locator('.code').innerText()).trim();
+    assert.match(newCode, /^[2-9A-Z]{4}(-[2-9A-Z]{4}){3}$/);
+    await pa.getByLabel('Ya lo he guardado').check();
+    await pa.getByRole('button', { name: 'Continuar' }).click();
+    await pa.getByRole('heading', { name: `Navidad ${year}` }).waitFor();
+    assert.equal(await pa.locator('li .name', { hasText: /^(Ana|Luis|Eva|Pepe)$/ }).count(), 4, 'misma gente');
+    assert.equal(await pa.getByLabel(/No repetir lo del sorteo anterior/).isChecked(), true);
+    await pa.getByRole('button', { name: /Sortear/ }).click();
+    const now = await collect(pa, team, 'Ana');
+    for (const n of team) assert.notEqual(now[n], previous[n], `${year}: ${n} repite con ${now[n]}`);
+    for (const n of team) assert.notEqual(now[n], n);
+    history.push(now);
+    previous = now;
+  }
+  console.log('4 años seguidos sin repetir ✔', history.map((h) => Object.values(h).join(',')));
+  await pa.screenshot({ path: SHOTS + '/11-otro-anio.png', fullPage: true });
+
+  // Caso en que repetir es inevitable: 3 personas y una exclusión de un solo sentido
+  const pb = await ctx.newPage();
+  watch(pb);
+  await newSorteo(pb, 'Tres 2026', 'Ana', ['Luis', 'Eva']);
+  await pb.getByRole('button', { name: '＋ Añadir exclusión' }).click();
+  await pb.getByLabel('Quién no puede regalar', { exact: true }).selectOption({ label: 'Ana' });
+  await pb.getByLabel('A quién no puede regalar').selectOption({ label: 'Luis' });
+  await pb.getByLabel(/tampoco a/).uncheck();
+  await pb.getByRole('button', { name: 'Añadir exclusión' }).click();
+  await pb.getByText('Ana → Luis').waitFor();
+  await pb.getByRole('button', { name: /Sortear/ }).click();
+  await pb.getByText('¡Sorteo hecho!').waitFor();
+  await pb.getByRole('button', { name: 'Nuevo sorteo a partir de este' }).click();
+  await pb.getByRole('button', { name: 'Crear nuevo sorteo' }).click();
+  await pb.getByLabel('Ya lo he guardado').check();
+  await pb.getByRole('button', { name: 'Continuar' }).click();
+  await pb.getByText('sin repetir lo del año pasado').waitFor();
+  assert.equal(await pb.getByRole('button', { name: /Sortear/ }).isDisabled(), true);
+  await pb.screenshot({ path: SHOTS + '/12-imposible-sin-repetir.png', fullPage: true });
+  await pb.getByRole('button', { name: 'Permitir repeticiones' }).click();
+  await pb.getByText('sin repetir lo del año pasado').waitFor({ state: 'detached' });
+  await pb.getByRole('button', { name: /Sortear/ }).click();
+  await pb.getByText('¡Sorteo hecho!').waitFor();
+  console.log('Repetir inevitable: avisa y permite relajarlo ✔');
 
   console.log('Problemas de consola:', problems.length ? problems : 'ninguno');
   await browser.close();

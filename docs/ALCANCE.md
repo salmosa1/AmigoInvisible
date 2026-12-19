@@ -1,6 +1,6 @@
 # Amigo Invisible — Documento de alcance
 
-> Versión 1.4 · 19/12/2026 · Estado: **aprobado; fases 1, 2 y 3 hechas**
+> Versión 1.5 · 19/12/2026 · Estado: **aprobado; fases 1 a 4 hechas**
 >
 > Historial: 0.1 propuesta inicial · 0.2 todo gratis y envío asistido ·
 > 0.3 exclusiones en uno o dos sentidos y "no repetir" · 1.0 alojamiento en
@@ -8,7 +8,7 @@
 > servidor no puede leer ningún dato personal** · **1.2 código de
 > organizador para recuperar el sorteo sin guardar enlaces** · **1.3 ajustes
 > técnicos tras la fase 2 (Workers en lugar de Pages, SvelteKit 3)** · **1.4
-> envío con un toque (fase 3)**.
+> envío con un toque (fase 3)** · **1.5 otro año / no repetir (fase 4)**.
 
 ## 1. Objetivo
 
@@ -83,12 +83,18 @@ la familia lo entienda sin explicaciones.
 
 **No repetir el sorteo anterior**
 - En un sorteo ya hecho, botón **"Nuevo sorteo a partir de este"** (p. ej. el
-  año siguiente): copia participantes y exclusiones, y se pueden añadir o
-  quitar personas.
-- Opción **"No repetir lo del año pasado"**, activada por defecto: si Ana
-  regaló a Luis, este año no le puede volver a tocar Luis.
-- Si con esa restricción no hay forma de repartir, la app lo avisa y ofrece
-  sortear permitiendo repeticiones.
+  año siguiente). Pide el nombre (propone el mismo con el año +1, p. ej.
+  "Navidad 2026" → "Navidad 2027") y crea un sorteo **nuevo**, con su propio
+  código de organizador, que copia participantes, exclusiones, presupuesto y
+  mensaje. La fecha y los enlaces no se copian. El sorteo anterior sigue
+  guardado en "Mis sorteos".
+- En el nuevo sorteo se puede añadir o quitar gente como siempre. Quien entra
+  o sale no estorba: solo cuentan las parejas de personas que siguen.
+- Casilla **"No repetir lo del sorteo anterior"**, activada por defecto: si Ana
+  regaló a Luis, este año no le puede tocar Luis. Solo se mira el sorteo
+  inmediatamente anterior.
+- Si con esa restricción no hay forma de repartir, la app lo explica y ofrece
+  un botón **"Permitir repeticiones"**.
 
 **Envío asistido (gratis)**
 - Tras sortear, se ve la lista de participantes y junto a cada uno un botón
@@ -306,7 +312,7 @@ Pasos (te guiaré en cada uno cuando lleguemos):
    y estado «visto».
 3. **Envío y estados (hecho):** botón "Enviar" con WhatsApp, Telegram, SMS,
    correo y menú de compartir; estados pendiente / enviado / visto.
-4. **Año siguiente:** "Nuevo sorteo a partir de este" con "No repetir".
+4. **Año siguiente (hecho):** "Nuevo sorteo a partir de este" con "No repetir".
 5. **Publicación:** Cloudflare (cuenta, base de datos, despliegue), cabeceras
    de seguridad, límite de peticiones, verificación en dos pasos en GitHub y
    Cloudflare, y subdominio en IONOS.

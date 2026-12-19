@@ -13,7 +13,7 @@ WhatsApp, Telegram, SMS o correo.
 | 1. Núcleo: sorteo y cifrado | ✅ hecho |
 | 2. Web: crear, participantes, exclusiones, sortear, enlaces personales | ✅ hecho |
 | 3. Envío con un toque (WhatsApp, Telegram, SMS, correo) y estados | ✅ hecho |
-| 4. Año siguiente («no repetir») | pendiente |
+| 4. Año siguiente («no repetir») | ✅ hecho |
 | 5. Publicación en Cloudflare y dominio propio | pendiente |
 
 ## Desarrollo

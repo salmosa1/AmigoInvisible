@@ -29,6 +29,9 @@ export interface SorteoData {
   /** Presente solo si ya se ha sorteado. */
   assignments?: Assignment[];
   createdAt: number;
+  /** Sorteo del que viene este (otro año): sus asignaciones no se repiten si `noRepetir`. */
+  anterior?: { nombre: string; assignments: Assignment[] };
+  noRepetir?: boolean;
 }
 
 /** Lo que ve cada participante al abrir su enlace. */
@@ -159,17 +162,35 @@ export function updateDetails(
   };
 }
 
+/**
+ * Asignaciones del sorteo anterior que hay que evitar: solo las de personas que
+ * siguen en este sorteo (quien entra o sale no cuenta).
+ */
+export function activePrevious(d: SorteoData): Assignment[] {
+  if (!d.anterior || d.noRepetir === false) return [];
+  const ids = new Set(d.participants.map((p) => p.id));
+  return d.anterior.assignments.filter((a) => ids.has(a.giver) && ids.has(a.receiver));
+}
+
 /** ¿Se puede sortear con lo que hay? Mismo cálculo que el sorteo real, sin aleatoriedad visible. */
-export function checkDrawable(d: SorteoData): DrawResult {
+export function checkDrawable(d: SorteoData, previous: readonly Assignment[] = activePrevious(d)): DrawResult {
   return draw(
     d.participants.map((p) => p.id),
-    forbiddenPairs(d.exclusions),
+    forbiddenPairs(d.exclusions, previous),
   );
+}
+
+/** ¿Falla solo por no repetir lo del año pasado? (permitir repeticiones lo arreglaría) */
+export function failsOnlyBecauseOfPrevious(d: SorteoData): boolean {
+  return activePrevious(d).length > 0 && !checkDrawable(d).ok && checkDrawable(d, []).ok;
 }
 
 /** Mensaje claro, en español, para cada motivo por el que no se puede sortear. */
 export function explainFailure(d: SorteoData, r: Exclude<DrawResult, { ok: true }>): string {
   const name = (id: string) => d.participants.find((p) => p.id === id)?.nombre ?? '?';
+  if (r.reason !== 'too-few' && failsOnlyBecauseOfPrevious(d)) {
+    return 'Con estas exclusiones y sin repetir lo del año pasado no hay forma de repartir a todos. Puedes permitir repeticiones o quitar alguna exclusión.';
+  }
   switch (r.reason) {
     case 'too-few':
       return `Hacen falta al menos ${MIN_PARTICIPANTS} personas para sortear.`;
@@ -184,19 +205,33 @@ export function explainFailure(d: SorteoData, r: Exclude<DrawResult, { ok: true 
 
 export type DrawOutcome =
   | { ok: true; data: SorteoData; cards: { id: string; data: string }[] }
-  | { ok: false; failure: Exclude<DrawResult, { ok: true }>; message: string };
+  | {
+      ok: false;
+      failure: Exclude<DrawResult, { ok: true }>;
+      message: string;
+      /** Permitir repeticiones del año pasado haría posible el sorteo. */
+      canRelax: boolean;
+    };
 
 /**
  * Sortea y prepara las tarjetas cifradas (una por participante, cada una con su llave).
- * `previous`: asignaciones del sorteo anterior que no deben repetirse (fase 4).
+ * Por defecto evita repetir las asignaciones del sorteo anterior (si lo hay y `noRepetir` no está desactivado).
  */
 export async function performDraw(
   d: SorteoData,
   options: { previous?: readonly Assignment[]; rng?: Rng } = {},
 ): Promise<DrawOutcome> {
   const ids = d.participants.map((p) => p.id);
-  const result = draw(ids, forbiddenPairs(d.exclusions, options.previous ?? []), options.rng);
-  if (!result.ok) return { ok: false, failure: result, message: explainFailure(d, result) };
+  const previous = options.previous ?? activePrevious(d);
+  const result = draw(ids, forbiddenPairs(d.exclusions, previous), options.rng);
+  if (!result.ok) {
+    return {
+      ok: false,
+      failure: result,
+      message: explainFailure(d, result),
+      canRelax: failsOnlyBecauseOfPrevious(d),
+    };
+  }
 
   const nameOf = new Map(d.participants.map((p) => [p.id, p.nombre]));
   const cards: { id: string; data: string }[] = [];
@@ -223,4 +258,32 @@ export async function performDraw(
 /** Enlace personal (la llave va tras el `#`: el navegador no la envía al servidor). */
 export function cardLink(origin: string, p: Participant): string | null {
   return p.cardId && p.cardKey ? `${origin}/p/${p.cardId}#${p.cardKey}` : null;
+}
+
+/** "Navidad 2026" → "Navidad 2027"; sin año, deja el mismo nombre. */
+export function suggestNextName(nombre: string): string {
+  return nombre.replace(/\b(20\d{2})\b/, (y) => String(Number(y) + 1));
+}
+
+/**
+ * Sorteo nuevo (otro año) con la misma gente y exclusiones. Conserva los ids de los
+ * participantes para poder saber quién regaló a quién el sorteo anterior.
+ * Los enlaces y la fecha no se copian.
+ */
+export function deriveNext(
+  d: SorteoData,
+  options: { nombre: string; noRepetir: boolean },
+  now = Date.now(),
+): SorteoData {
+  return {
+    v: 1,
+    nombre: options.nombre.trim() || d.nombre,
+    presupuesto: d.presupuesto,
+    mensaje: d.mensaje,
+    participants: d.participants.map(({ cardId: _c, cardKey: _k, ...rest }) => ({ ...rest })),
+    exclusions: d.exclusions.map((e) => ({ ...e })),
+    createdAt: now,
+    anterior: d.assignments ? { nombre: d.nombre, assignments: d.assignments.map((a) => ({ ...a })) } : undefined,
+    noRepetir: options.noRepetir,
+  };
 }
