@@ -1,10 +1,11 @@
 # Amigo Invisible — Documento de alcance
 
-> Versión 1.0 · 19/12/2026 · Estado: **aprobado, listo para desarrollar**
+> Versión 1.1 · 19/12/2026 · Estado: **pendiente de confirmar la seguridad (§6)**
 >
 > Historial: 0.1 propuesta inicial · 0.2 todo gratis y envío asistido ·
-> 0.3 exclusiones en uno o dos sentidos y "no repetir" · **1.0 alojamiento en
-> Cloudflare (servidor gratuito)**.
+> 0.3 exclusiones en uno o dos sentidos y "no repetir" · 1.0 alojamiento en
+> Cloudflare (servidor gratuito) · **1.1 cifrado de extremo a extremo: el
+> servidor no puede leer ningún dato personal**.
 
 ## 1. Objetivo
 
@@ -61,7 +62,8 @@ la familia lo entienda sin explicaciones.
 **Sorteo**
 - Asignación aleatoria donde nadie se regala a sí mismo y se respetan las
   exclusiones.
-- Se hace en el servidor con aleatoriedad criptográfica.
+- Se hace en el navegador del organizador con aleatoriedad criptográfica,
+  para que el servidor nunca conozca nombres ni resultados (ver §6).
 - Si existe una solución, la encuentra siempre.
 - Botón "Volver a sortear" mientras no se haya enviado ningún enlace.
 - Una vez enviado algún enlace, editar participantes o exclusiones exige
@@ -99,10 +101,11 @@ la familia lo entienda sin explicaciones.
   si se pusieron.
 - Para que nadie lo vea de reojo, el nombre aparece al pulsar "Descubrir".
 
-**Privacidad**
+**Privacidad** (el detalle de seguridad está en §6)
+- Todo dato personal (nombres, móviles, correos, resultados) se guarda
+  **cifrado**, y el servidor no tiene la llave para descifrarlo.
 - El organizador **no ve** las asignaciones de los demás en su panel, solo
   los estados de envío.
-- Los enlaces llevan códigos largos y aleatorios imposibles de adivinar.
 - Borrado automático: un sorteo y sus datos se eliminan si pasan **18 meses**
   sin usarse (da margen para usarlo como base del año siguiente).
 - Botón "Borrar sorteo" para eliminarlo en cualquier momento.
@@ -150,25 +153,86 @@ amigo invisible.
 | Framework | SvelteKit | Web y servidor en un mismo proyecto; ligero y rápido en móviles. |
 | Alojamiento | Cloudflare Pages (con funciones de servidor) | Gratis; se publica solo al subir cambios a GitHub. |
 | Base de datos | Cloudflare D1 (SQLite) | Gratis e integrada con lo anterior. |
+| Cifrado | Web Crypto API del navegador (AES-256-GCM, SHA-256) | Estándar, incluido en todos los navegadores, sin librerías externas. |
 | Envío | Menú de compartir del móvil (Web Share API), enlaces `wa.me` y `mailto:` | Gratis, todos los canales. |
 | Tests | Vitest | Sobre todo para el algoritmo de sorteo. |
 
 ### Modelo de datos
 
-- **sorteo**: id, nombre, presupuesto, fecha, mensaje, token_organizador,
-  sorteo_anterior_id, no_repetir_anterior, estado (borrador / sorteado),
-  creado, última_actividad.
-- **participante**: id, sorteo_id, nombre, móvil, correo, es_organizador,
-  token_personal, enviado_en, visto_en.
-- **exclusión**: sorteo_id, regala_id, no_puede_regalar_a_id (una fila por
-  sentido; "en los dos sentidos" son dos filas).
-- **asignación**: sorteo_id, regala_id, recibe_id.
+Lo que guarda el servidor (todo lo legible son identificadores aleatorios,
+fechas y estados):
 
-Para "no repetir", al crear un sorteo a partir de otro se recuerda qué
-participante nuevo corresponde a cada uno del anterior, y las asignaciones
-anteriores se aplican como exclusiones de un solo sentido.
+- **sorteo**: id aleatorio, `hash` de la llave de escritura del organizador,
+  **datos cifrados** (nombre del sorteo, presupuesto, fecha, mensaje,
+  participantes con móvil/correo, exclusiones, asignaciones, enlace al sorteo
+  anterior), creado, última_actividad.
+- **tarjeta**: id aleatorio, sorteo_id, **resultado cifrado** (nombre del
+  participante, a quién regala, presupuesto, fecha, mensaje), enviado_en,
+  visto_en.
 
-## 6. Dominio de 1&1 (IONOS) y publicación
+"No repetir" funciona dentro del navegador del organizador: al crear un
+sorteo a partir de otro, descifra el anterior, copia participantes y
+exclusiones, y añade las asignaciones anteriores como exclusiones de un solo
+sentido.
+
+## 6. Seguridad
+
+Ningún sistema es invulnerable, ni con IA ni sin ella. El planteamiento es
+que **aunque alguien entre en el servidor o se lleve la base de datos
+entera, no pueda leer nada**: ni nombres, ni móviles, ni correos, ni
+resultados.
+
+### 6.1 Cifrado de extremo a extremo
+
+- Las llaves de cifrado viajan **dentro de los enlaces**, en la parte que va
+  detrás de `#`. Los navegadores nunca envían esa parte al servidor, así que
+  el servidor guarda los datos sin poder abrirlos.
+  - Enlace de organizador: `https://…/o/<id>#<llave>` → abre todo el sorteo.
+  - Enlace de participante: `https://…/p/<id>#<llave>` → abre solo su
+    resultado.
+- Cifrado AES-256-GCM con llaves aleatorias de 256 bits generadas en el
+  navegador: no se pueden adivinar ni probar por fuerza bruta.
+- Para modificar un sorteo, el navegador demuestra que tiene la llave sin
+  enviarla (envía un derivado; el servidor solo guarda su hash).
+- Cada participante tiene su propia llave: con un enlace de participante
+  solo se puede ver ese resultado, nunca el de los demás ni sus contactos.
+
+### 6.2 Medidas adicionales
+
+- **Mínimo de datos:** móvil y correo son opcionales; solo sirven para abrir
+  el chat directo al enviar.
+- **HTTPS obligatorio** y cabeceras de seguridad estrictas (política de
+  contenido que impide cargar código de terceros, sin iframes, sin
+  referer). Así se cierran las vías típicas para robar llaves desde la
+  página.
+- **Sin dependencias en la página** más allá del propio framework, sin
+  analítica ni scripts de terceros.
+- **Límite de peticiones** contra abusos y spam en Cloudflare.
+- **Borrado automático** a los 18 meses sin uso y botón "Borrar sorteo".
+- **Validación** estricta de todo lo que llega al servidor (tamaños y
+  formatos), aunque sean datos cifrados.
+- **Código público y revisable:** la seguridad no depende de esconder el
+  código, sino de las llaves.
+- **Tests** del cifrado: comprobar que el servidor no recibe ningún dato en
+  claro.
+
+### 6.3 Lo que sigue dependiendo de las personas
+
+- **Quien tenga un enlace, puede ver lo que abre.** Si alguien reenvía su
+  enlace, quien lo reciba verá su resultado. Si se filtra el enlace de
+  organizador, se filtra el sorteo.
+- **Si el organizador pierde su enlace, no hay forma de recuperarlo**, ni
+  siquiera para nosotros: es el precio de que el servidor no tenga las
+  llaves. Mitigación: la app lo recuerda en el dispositivo y anima a
+  enviárselo a uno mismo.
+- **El navegador del organizador hace el sorteo**, así que un organizador
+  con conocimientos técnicos podría ver el resultado completo. El panel no lo
+  muestra; para un amigo invisible entre conocidos es razonable.
+- **Las cuentas de GitHub y Cloudflare** son la llave maestra del código
+  publicado: deben tener **verificación en dos pasos** activada. Si alguien
+  las robara, podría publicar una versión maliciosa de la web.
+
+## 7. Dominio de 1&1 (IONOS) y publicación
 
 El dominio de IONOS se queda en IONOS; solo se usa para dar a la app una
 dirección bonita, por ejemplo `amigo.tudominio.es`. No se toca nada de lo que
@@ -188,7 +252,7 @@ Pasos (te guiaré en cada uno cuando lleguemos):
    **un** registro `CNAME`: nombre `amigo`, valor `amigoinvisible.pages.dev`.
    El candado HTTPS se activa solo.
 
-## 7. Requisitos no funcionales
+## 8. Requisitos no funcionales
 
 - **Intuitiva:** cualquier persona debe poder crear y enviar un sorteo sin
   instrucciones. Pantallas con una sola acción principal.
@@ -196,20 +260,26 @@ Pasos (te guiaré en cada uno cuando lleguemos):
 - **Fiabilidad del sorteo:** tests que comprueban que nunca hay
   autoasignaciones ni exclusiones incumplidas, y que se detectan los casos
   imposibles.
+- **Seguridad:** el servidor nunca recibe datos personales en claro (§6).
 - **Coste:** cero euros.
 
-## 8. Plan por fases
+## 9. Plan por fases
 
-1. **Núcleo:** algoritmo de sorteo con exclusiones y "no repetir" + tests.
+1. **Núcleo:** algoritmo de sorteo con exclusiones y "no repetir", y módulo
+   de cifrado, con tests.
 2. **Web:** crear sorteo, participantes, exclusiones, sortear, página del
    participante, base de datos (en local).
 3. **Envío y estados:** botón "Enviar", WhatsApp y correo directos,
    estados pendiente / enviado / visto.
 4. **Año siguiente:** "Nuevo sorteo a partir de este" con "No repetir".
-5. **Publicación:** Cloudflare (cuenta, base de datos, despliegue) y
-   subdominio en IONOS.
+5. **Publicación:** Cloudflare (cuenta, base de datos, despliegue), cabeceras
+   de seguridad, límite de peticiones, verificación en dos pasos en GitHub y
+   Cloudflare, y subdominio en IONOS.
 
-## 9. Pendiente
+## 10. Pendiente
+
+- Confirmar el planteamiento de seguridad (§6), en especial que perder el
+  enlace de organizador signifique perder el sorteo.
 
 - Subdominio que quieres usar (p. ej. `amigo.tudominio.es`). Solo hace falta
   en la fase 5.
