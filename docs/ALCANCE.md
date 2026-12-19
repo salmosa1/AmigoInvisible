@@ -1,11 +1,12 @@
 # Amigo Invisible — Documento de alcance
 
-> Versión 1.1 · 19/12/2026 · Estado: **pendiente de confirmar la seguridad (§6)**
+> Versión 1.2 · 19/12/2026 · Estado: **pendiente de confirmar el código de organizador (§6)**
 >
 > Historial: 0.1 propuesta inicial · 0.2 todo gratis y envío asistido ·
 > 0.3 exclusiones en uno o dos sentidos y "no repetir" · 1.0 alojamiento en
 > Cloudflare (servidor gratuito) · **1.1 cifrado de extremo a extremo: el
-> servidor no puede leer ningún dato personal**.
+> servidor no puede leer ningún dato personal** · **1.2 código de
+> organizador para recuperar el sorteo sin guardar enlaces**.
 
 ## 1. Objetivo
 
@@ -26,7 +27,7 @@ la familia lo entienda sin explicaciones.
 
 | Rol | Qué hace |
 |---|---|
-| **Organizador** | Crea el sorteo, apunta participantes y exclusiones, sortea y envía los enlaces. Por defecto también participa (se puede desactivar). Entra con su **enlace de organizador** secreto, desde cualquier móvil u ordenador; no hay usuario ni contraseña. |
+| **Organizador** | Crea el sorteo, apunta participantes y exclusiones, sortea y envía los enlaces. Por defecto también participa (se puede desactivar). Entra con su **código de organizador** (p. ej. `K7P2-9XQM-4HTR-W8NC`), desde cualquier móvil u ordenador; no hay usuario ni contraseña. |
 | **Participante** | Recibe un mensaje con un enlace, lo abre y ve a quién le regala. Nada más. |
 
 ## 3. Funcionalidades
@@ -37,10 +38,15 @@ la familia lo entienda sin explicaciones.
 - Nombre del sorteo (p. ej. "Navidad familia 2026").
 - Opcional: presupuesto, fecha del intercambio y un mensaje libre. Se muestran
   al participante junto a su resultado.
-- Al crearlo, la app muestra el **enlace de organizador** con botones para
-  copiarlo y enviárselo a uno mismo (p. ej. por WhatsApp), y avisa de que
-  no hay que compartirlo. En el dispositivo donde se creó, la app lo recuerda
-  y lo muestra en la portada ("Mis sorteos").
+- Al crearlo, la app muestra el **código de organizador**: 16 caracteres en
+  4 grupos, p. ej. `K7P2-9XQM-4HTR-W8NC`. Sin letras que se confundan
+  (no hay O/0, I/1/L) y sin distinguir mayúsculas. Botones para copiarlo,
+  enviárselo a uno mismo o hacerle captura, y aviso de que no hay que
+  compartirlo.
+- En el dispositivo donde se creó, la app lo recuerda y muestra el sorteo en
+  la portada ("Mis sorteos"), así que normalmente no hace falta teclearlo.
+- Desde otro dispositivo: portada → **"Ya tengo un sorteo"** → escribir el
+  código → se abre el panel.
 
 **Participantes**
 - Añadir, editar y eliminar con un formulario mínimo: **nombre** y,
@@ -127,7 +133,7 @@ la familia lo entienda sin explicaciones.
 Organizador                                   Participante
 ───────────                                   ────────────
 1. "Nuevo sorteo" → nombre
-   → guarda su enlace de organizador
+   → apunta su código de organizador
 2. Añade participantes (nombre + móvil/correo)
    [x] Yo también participo
 3. "Ana no puede regalar a Luis" [x] y al revés (opcional)
@@ -162,7 +168,8 @@ amigo invisible.
 Lo que guarda el servidor (todo lo legible son identificadores aleatorios,
 fechas y estados):
 
-- **sorteo**: id aleatorio, `hash` de la llave de escritura del organizador,
+- **sorteo**: id derivado del código de organizador, `hash` de la llave de
+  escritura,
   **datos cifrados** (nombre del sorteo, presupuesto, fecha, mensaje,
   participantes con móvil/correo, exclusiones, asignaciones, enlace al sorteo
   anterior), creado, última_actividad.
@@ -187,11 +194,22 @@ resultados.
 - Las llaves de cifrado viajan **dentro de los enlaces**, en la parte que va
   detrás de `#`. Los navegadores nunca envían esa parte al servidor, así que
   el servidor guarda los datos sin poder abrirlos.
-  - Enlace de organizador: `https://…/o/<id>#<llave>` → abre todo el sorteo.
   - Enlace de participante: `https://…/p/<id>#<llave>` → abre solo su
     resultado.
 - Cifrado AES-256-GCM con llaves aleatorias de 256 bits generadas en el
   navegador: no se pueden adivinar ni probar por fuerza bruta.
+- **Código de organizador:** el sorteo completo se cifra con una llave que
+  se calcula a partir del código (PBKDF2-SHA256 con 600.000 iteraciones). Del
+  mismo código salen también el identificador del sorteo y la llave de
+  escritura, así que el código basta para encontrarlo y abrirlo, y el servidor
+  nunca lo recibe.
+  - El código tiene unos 80 bits de azar (16 caracteres de un alfabeto de 32,
+    generados por el navegador, no elegidos por el usuario). Aunque alguien
+    robara la base de datos, probar todos los códigos posibles con ese cálculo
+    lento llevaría millones de años incluso con muchísimas máquinas.
+  - Por eso **no** se permite elegir una contraseña propia: las contraseñas
+    humanas se adivinan rápido si se roban los datos cifrados.
+  - El servidor limita los intentos de búsqueda de sorteos por código.
 - Para modificar un sorteo, el navegador demuestra que tiene la llave sin
   enviarla (envía un derivado; el servidor solo guarda su hash).
 - Cada participante tiene su propia llave: con un enlace de participante
@@ -219,12 +237,14 @@ resultados.
 ### 6.3 Lo que sigue dependiendo de las personas
 
 - **Quien tenga un enlace, puede ver lo que abre.** Si alguien reenvía su
-  enlace, quien lo reciba verá su resultado. Si se filtra el enlace de
+  enlace, quien lo reciba verá su resultado. Si se filtra el código de
   organizador, se filtra el sorteo.
-- **Si el organizador pierde su enlace, no hay forma de recuperarlo**, ni
-  siquiera para nosotros: es el precio de que el servidor no tenga las
-  llaves. Mitigación: la app lo recuerda en el dispositivo y anima a
-  enviárselo a uno mismo.
+- **Si el organizador pierde su código y el dispositivo donde lo creó, el
+  sorteo no se puede recuperar**, ni siquiera nosotros: es el precio de que el
+  servidor no tenga las llaves. Mitigación: la app lo recuerda en el
+  dispositivo, anima a apuntarlo o hacerle captura, y lo muestra de nuevo en
+  el panel cuando se quiera. Los enlaces ya enviados a los participantes
+  siguen funcionando aunque se pierda el código.
 - **El navegador del organizador hace el sorteo**, así que un organizador
   con conocimientos técnicos podría ver el resultado completo. El panel no lo
   muestra; para un amigo invisible entre conocidos es razonable.
@@ -278,8 +298,8 @@ Pasos (te guiaré en cada uno cuando lleguemos):
 
 ## 10. Pendiente
 
-- Confirmar el planteamiento de seguridad (§6), en especial que perder el
-  enlace de organizador signifique perder el sorteo.
+- Confirmar el código de organizador (§6.1), sabiendo que perder el código
+  y el dispositivo donde se creó significa perder el sorteo.
 
 - Subdominio que quieres usar (p. ej. `amigo.tudominio.es`). Solo hace falta
   en la fase 5.
