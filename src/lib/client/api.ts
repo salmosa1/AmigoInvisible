@@ -12,7 +12,7 @@ export class ApiError extends Error {
 async function call<T>(
   method: string,
   path: string,
-  opts: { secret?: string; body?: unknown } = {},
+  opts: { secret?: string; body?: unknown; keepalive?: boolean } = {},
 ): Promise<T> {
   let res: Response;
   try {
@@ -25,6 +25,7 @@ async function call<T>(
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
       cache: 'no-store',
       referrerPolicy: 'no-referrer',
+      keepalive: opts.keepalive,
     });
   } catch {
     throw new ApiError(0, 'Sin conexión. Comprueba tu internet.');
@@ -60,4 +61,6 @@ export const markSentRemote = (id: string, secret: string, cardId: string) =>
 
 export const getTarjetaRemote = (id: string) => call<{ data: string }>('GET', `/api/tarjetas/${id}`);
 
-export const markSeenRemote = (id: string) => call<object>('POST', `/api/tarjetas/${id}/visto`);
+/** `keepalive`: el aviso llega aunque la persona cierre la página nada más descubrir su resultado. */
+export const markSeenRemote = (id: string) =>
+  call<object>('POST', `/api/tarjetas/${id}/visto`, { keepalive: true });
