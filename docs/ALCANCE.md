@@ -1,25 +1,21 @@
 # Amigo Invisible — Documento de alcance
 
-> Versión 0.3 · 19/12/2026 · Estado: **borrador para revisar**
+> Versión 1.0 · 19/12/2026 · Estado: **aprobado, listo para desarrollar**
 >
-> Cambios respecto a la 0.2: exclusiones en un sentido o en los dos, y no
-> repetir el resultado del sorteo anterior (entra en el alcance). El
-> alojamiento queda pendiente de decidir (§5).
->
-> Cambios respecto a la 0.1: todo gratis, envío asistido por todos los canales,
-> exclusiones simplificadas (siempre en los dos sentidos), el organizador
-> participa por defecto, propuesta de app sin servidor y uso del dominio propio.
+> Historial: 0.1 propuesta inicial · 0.2 todo gratis y envío asistido ·
+> 0.3 exclusiones en uno o dos sentidos y "no repetir" · **1.0 alojamiento en
+> Cloudflare (servidor gratuito)**.
 
 ## 1. Objetivo
 
-Una aplicación web, muy sencilla e intuitiva, usable cómodamente desde el móvil,
+Una aplicación web muy sencilla e intuitiva, cómoda de usar desde el móvil,
 para organizar el sorteo de un amigo invisible:
 
 1. El organizador apunta a los participantes.
-2. Marca las parejas que no pueden tocarse.
+2. Marca quién no puede regalar a quién.
 3. Pulsa "Sortear".
-4. Envía a cada uno su enlace personal por WhatsApp, Telegram, SMS o correo
-   con un par de toques.
+4. Con un par de toques, envía a cada uno su enlace personal por WhatsApp,
+   Telegram, SMS o correo.
 5. Cada participante abre el enlace y ve, en grande, a quién le regala.
 
 **Principios:** gratis, sin registros, sin instalar nada, y que cualquiera de
@@ -29,7 +25,7 @@ la familia lo entienda sin explicaciones.
 
 | Rol | Qué hace |
 |---|---|
-| **Organizador** | Crea el sorteo en su móvil, apunta participantes y exclusiones, sortea y envía los enlaces. Por defecto también participa (se puede desactivar). |
+| **Organizador** | Crea el sorteo, apunta participantes y exclusiones, sortea y envía los enlaces. Por defecto también participa (se puede desactivar). Entra con su **enlace de organizador** secreto, desde cualquier móvil u ordenador; no hay usuario ni contraseña. |
 | **Participante** | Recibe un mensaje con un enlace, lo abre y ve a quién le regala. Nada más. |
 
 ## 3. Funcionalidades
@@ -40,6 +36,10 @@ la familia lo entienda sin explicaciones.
 - Nombre del sorteo (p. ej. "Navidad familia 2026").
 - Opcional: presupuesto, fecha del intercambio y un mensaje libre. Se muestran
   al participante junto a su resultado.
+- Al crearlo, la app muestra el **enlace de organizador** con botones para
+  copiarlo y enviárselo a uno mismo (p. ej. por WhatsApp), y avisa de que
+  no hay que compartirlo. En el dispositivo donde se creó, la app lo recuerda
+  y lo muestra en la portada ("Mis sorteos").
 
 **Participantes**
 - Añadir, editar y eliminar con un formulario mínimo: **nombre** y,
@@ -61,9 +61,12 @@ la familia lo entienda sin explicaciones.
 **Sorteo**
 - Asignación aleatoria donde nadie se regala a sí mismo y se respetan las
   exclusiones.
-- Aleatoriedad criptográfica del navegador (no `Math.random`).
+- Se hace en el servidor con aleatoriedad criptográfica.
 - Si existe una solución, la encuentra siempre.
-- Botón "Volver a sortear" mientras no se haya enviado nada.
+- Botón "Volver a sortear" mientras no se haya enviado ningún enlace.
+- Una vez enviado algún enlace, editar participantes o exclusiones exige
+  volver a sortear, y la app avisa de que los enlaces ya enviados dejarán de
+  servir.
 
 **No repetir el sorteo anterior**
 - En un sorteo ya hecho, botón **"Nuevo sorteo a partir de este"** (p. ej. el
@@ -85,16 +88,24 @@ la familia lo entienda sin explicaciones.
 - El mensaje lleva el enlace personal, **no el nombre del amigo invisible**:
   > 🎁 ¡Hola Ana! Ya está el sorteo del amigo invisible "Navidad familia 2026".
   > Abre este enlace para ver a quién te toca: https://…
-- Cada participante queda marcado como **"enviado"** en la lista para saber
-  a quién falta.
+- Estado de cada participante en la lista: **pendiente → enviado → visto**.
+  "Visto" se marca solo cuando la persona abre su enlace y pulsa
+  "Descubrir".
 - El organizador puede volver a enviar a cualquiera cuando quiera.
 
 **Página del participante**
 - Al abrir su enlace ve una pantalla limpia:
   *"Ana, te toca regalar a… **LUIS** 🎁"*, con presupuesto, fecha y mensaje
   si se pusieron.
-- Para que nadie lo vea de reojo, el nombre aparece al pulsar
-  "Descubrir".
+- Para que nadie lo vea de reojo, el nombre aparece al pulsar "Descubrir".
+
+**Privacidad**
+- El organizador **no ve** las asignaciones de los demás en su panel, solo
+  los estados de envío.
+- Los enlaces llevan códigos largos y aleatorios imposibles de adivinar.
+- Borrado automático: un sorteo y sus datos se eliminan si pasan **18 meses**
+  sin usarse (da margen para usarlo como base del año siguiente).
+- Botón "Borrar sorteo" para eliminarlo en cualquier momento.
 
 **Interfaz**
 - En español, letra grande, pocos botones, pensada primero para el móvil.
@@ -104,99 +115,78 @@ la familia lo entienda sin explicaciones.
 
 - Cuentas de usuario y login.
 - Envío automático (correo, SMS o WhatsApp sin que nadie pulse "enviar").
-  Todos los canales automáticos que no requieren trámites piden algo de
-  configuración, y el envío asistido cubre todos los canales gratis.
-- Saber si el participante **ha abierto** su enlace (depende de §5).
+- Ver el resultado completo del sorteo desde el panel del organizador.
 - App nativa, listas de deseos, chat anónimo, varios idiomas.
 
 ## 4. Flujo de uso
 
 ```
-Organizador (en su móvil)                     Participante
-─────────────────────────                     ────────────
+Organizador                                   Participante
+───────────                                   ────────────
 1. "Nuevo sorteo" → nombre
+   → guarda su enlace de organizador
 2. Añade participantes (nombre + móvil/correo)
    [x] Yo también participo
-3. "Estos dos no pueden tocarse" (opcional)
+3. "Ana no puede regalar a Luis" [x] y al revés (opcional)
 4. "Sortear"
 5. Pulsa "Enviar" junto a cada nombre
    → elige WhatsApp / Telegram / SMS / correo ──► recibe mensaje con enlace
-6. La lista marca a quién ya se envió             abre enlace → "Descubrir"
-                                                  → "Te toca regalar a LUIS 🎁"
+6. Ve el estado de cada uno:                      abre enlace → "Descubrir"
+   pendiente / enviado / visto ◄──────────────────  "Te toca regalar a LUIS 🎁"
+
+Al año siguiente: "Nuevo sorteo a partir de este" → [x] No repetir lo del año pasado
 ```
 
-## 5. Decisión técnica: dónde vive la app
+## 5. Arquitectura
 
-> **Pendiente de decidir.** Hay tres opciones (ver §5.1); la de abajo es la
-> versión sin servidor.
-
-Como todo es gratis y asistido, **no hace falta servidor ni base de datos**:
-
-- El sorteo se guarda en el propio móvil del organizador (almacenamiento del
-  navegador).
-- El resultado de cada participante va **dentro de su enlace personal**,
-  codificado (no se lee a simple vista en el mensaje). La página del
-  participante lo descodifica y lo muestra.
-- La web son solo archivos estáticos, que se alojan gratis.
-
-**Ventajas:** coste cero, nada que mantener, no guardamos datos personales de
-nadie en ningún servidor, y es lo más fácil de publicar.
-
-**Lo que se pierde frente a una versión con servidor:**
-- No se puede saber si cada persona ha **abierto** su enlace (sí se sabe a
-  quién se ha **enviado**).
-- El sorteo vive en el móvil del organizador. Si borra los datos del
-  navegador o cambia de móvil, ya no puede reenviar enlaces (los ya enviados
-  siguen funcionando). Para cubrirlo, habrá un botón **"Copiar todos los
-  enlaces"** para guardarlos donde quiera.
-- La codificación evita que se vea el nombre por casualidad, pero no es un
-  candado: alguien con conocimientos técnicos que tenga el enlace podría
-  descifrarlo. Para un amigo invisible familiar es más que suficiente. (En
-  cualquier diseño, quien tenga el enlace de otra persona puede abrirlo y ver
-  su resultado.)
-
-Si en el futuro se quisiera saber quién ha abierto su enlace, se puede
-añadir un pequeño servidor gratuito sin cambiar la experiencia de uso.
-
-### 5.1 Opciones de alojamiento
-
-| Opción | Coste aprox. | Datos guardados | Ventajas | Inconvenientes |
-|---|---|---|---|---|
-| **A. Sin servidor** (GitHub Pages) | 0 € | En el móvil del organizador | Lo más simple; nada que mantener | No se sabe quién abrió su enlace; el historial para "no repetir" depende de no cambiar de móvil |
-| **B. Servidor gratuito** (Cloudflare Workers + base de datos D1) | 0 € (límites gratuitos de sobra para este uso) | En la nube | Historial seguro para "no repetir", marca de "visto", gestionar el sorteo desde cualquier dispositivo | Algo más de código; datos personales en un servidor |
-| **C. Hosting de IONOS** (plan con PHP + MySQL) | Desde ~1 €/mes de entrada; sube al renovar | En IONOS | Todo en el mismo proveedor que el dominio | De pago; obliga a PHP; más trabajo de mantenimiento |
-
-Con las opciones A y B el dominio de IONOS se usa igual: solo se añade un
-registro DNS apuntando al alojamiento gratuito.
-
-### Tecnología
+Web con un pequeño servidor y base de datos, alojados en el **plan gratuito
+de Cloudflare**. Los límites gratuitos (5 millones de lecturas y 100.000
+escrituras al día, 500 MB por base de datos) quedan muy lejos del uso de un
+amigo invisible.
 
 | Pieza | Elección | Motivo |
 |---|---|---|
-| Lenguaje | TypeScript | Tipado, menos errores. |
-| Interfaz | Svelte + Vite | Ligero y rápido en móviles. |
-| Almacenamiento | `localStorage` del navegador | Sin servidor. |
-| Envío | Menú de compartir del móvil (Web Share API), enlaces `wa.me`, `mailto:`, `sms:` | Gratis, todos los canales. |
+| Lenguaje | TypeScript | Un solo lenguaje en web y servidor. |
+| Framework | SvelteKit | Web y servidor en un mismo proyecto; ligero y rápido en móviles. |
+| Alojamiento | Cloudflare Pages (con funciones de servidor) | Gratis; se publica solo al subir cambios a GitHub. |
+| Base de datos | Cloudflare D1 (SQLite) | Gratis e integrada con lo anterior. |
+| Envío | Menú de compartir del móvil (Web Share API), enlaces `wa.me` y `mailto:` | Gratis, todos los canales. |
 | Tests | Vitest | Sobre todo para el algoritmo de sorteo. |
-| Alojamiento | **GitHub Pages** | Gratis, el repositorio ya es público y se publica solo al subir cambios. |
 
-## 6. Tu dominio de 1&1 (IONOS)
+### Modelo de datos
 
-Lo normal es que un dominio de 1&1 incluya el **nombre** (p. ej.
-`tudominio.es`), la gestión de sus **registros DNS** y, según el plan,
-buzones de correo o un espacio web. Para esta app solo necesitamos los DNS.
+- **sorteo**: id, nombre, presupuesto, fecha, mensaje, token_organizador,
+  sorteo_anterior_id, no_repetir_anterior, estado (borrador / sorteado),
+  creado, última_actividad.
+- **participante**: id, sorteo_id, nombre, móvil, correo, es_organizador,
+  token_personal, enviado_en, visto_en.
+- **exclusión**: sorteo_id, regala_id, no_puede_regalar_a_id (una fila por
+  sentido; "en los dos sentidos" son dos filas).
+- **asignación**: sorteo_id, regala_id, recibe_id.
 
-**Propuesta:** publicar la app en un subdominio, por ejemplo
-`amigo.tudominio.es`, alojado gratis en GitHub Pages:
+Para "no repetir", al crear un sorteo a partir de otro se recuerda qué
+participante nuevo corresponde a cada uno del anterior, y las asignaciones
+anteriores se aplican como exclusiones de un solo sentido.
 
-1. Yo dejo la app publicada y configurada en GitHub Pages.
-2. Tú entras en el panel de IONOS → Dominios → tu dominio → DNS y añades
-   **un** registro tipo `CNAME`: nombre `amigo`, valor `salmosa1.github.io`.
-   Te guiaré paso a paso con capturas o instrucciones exactas.
-3. GitHub activa el candado HTTPS automáticamente.
+## 6. Dominio de 1&1 (IONOS) y publicación
 
-No se toca nada de lo que ya tengas en el dominio (web, correo). Mientras
-tanto, la app funcionará igualmente en `salmosa1.github.io/amigoinvisible`.
+El dominio de IONOS se queda en IONOS; solo se usa para dar a la app una
+dirección bonita, por ejemplo `amigo.tudominio.es`. No se toca nada de lo que
+ya tengas (web, correo).
+
+Pasos (te guiaré en cada uno cuando lleguemos):
+
+1. **Crear una cuenta gratuita en Cloudflare** (correo y contraseña; no pide
+   tarjeta). Esto lo tienes que hacer tú.
+2. En Cloudflare, conectar el repositorio de GitHub. A partir de ahí, cada
+   cambio que suba se publica solo.
+3. Crear la base de datos D1 y enlazarla (unos clics; te diré cuáles).
+4. Mientras tanto la app ya funciona en una dirección gratuita del tipo
+   `amigoinvisible.pages.dev`.
+5. Para usar tu dominio: en Cloudflare añadir `amigo.tudominio.es` como
+   dominio personalizado, y en el panel de IONOS → Dominios → DNS añadir
+   **un** registro `CNAME`: nombre `amigo`, valor `amigoinvisible.pages.dev`.
+   El candado HTTPS se activa solo.
 
 ## 7. Requisitos no funcionales
 
@@ -210,15 +200,16 @@ tanto, la app funcionará igualmente en `salmosa1.github.io/amigoinvisible`.
 
 ## 8. Plan por fases
 
-1. **Núcleo:** algoritmo de sorteo con exclusiones + tests.
+1. **Núcleo:** algoritmo de sorteo con exclusiones y "no repetir" + tests.
 2. **Web:** crear sorteo, participantes, exclusiones, sortear, página del
-   participante.
-3. **Envío:** botón "Enviar" con menú de compartir, WhatsApp y correo
-   directos, marcas de "enviado", "Copiar todos los enlaces".
-4. **Publicación:** GitHub Pages y subdominio en IONOS.
+   participante, base de datos (en local).
+3. **Envío y estados:** botón "Enviar", WhatsApp y correo directos,
+   estados pendiente / enviado / visto.
+4. **Año siguiente:** "Nuevo sorteo a partir de este" con "No repetir".
+5. **Publicación:** Cloudflare (cuenta, base de datos, despliegue) y
+   subdominio en IONOS.
 
-## 9. Preguntas abiertas
+## 9. Pendiente
 
-1. ¿Qué opción de alojamiento prefieres (§5.1)?
-2. ¿Qué subdominio quieres usar? (p. ej. `amigo.tudominio.es`). Me basta con
-   saberlo cuando lleguemos a la fase 4.
+- Subdominio que quieres usar (p. ej. `amigo.tudominio.es`). Solo hace falta
+  en la fase 5.
