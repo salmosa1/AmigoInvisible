@@ -12,7 +12,7 @@ WhatsApp, Telegram, SMS o correo.
 |---|---|
 | 1. Núcleo: sorteo y cifrado | ✅ hecho |
 | 2. Web: crear, participantes, exclusiones, sortear, enlaces personales | ✅ hecho |
-| 3. Envío (compartir, WhatsApp, correo) y estados | pendiente |
+| 3. Envío con un toque (WhatsApp, Telegram, SMS, correo) y estados | ✅ hecho |
 | 4. Año siguiente («no repetir») | pendiente |
 | 5. Publicación en Cloudflare y dominio propio | pendiente |
 
@@ -41,6 +41,7 @@ src/lib/core/      lógica pura, se ejecuta en el navegador
   crypto.ts        AES-256-GCM, código de organizador, derivación de llaves
   sorteo.ts        edición del sorteo, tarjetas cifradas, mensajes de error
   contact.ts       validación de móvil/correo
+  share.ts         mensaje y enlaces de envío por canal
 src/lib/server/    API y almacenamiento: solo ven texto cifrado
 src/lib/client/    sesión del organizador (guarda cada cambio cifrado) y llamadas a la API
 src/routes/        pantallas: inicio, nuevo, abrir, panel, p/[id] (participante), api/

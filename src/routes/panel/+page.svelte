@@ -5,6 +5,7 @@
   import { contactLabel, parseContact } from '#lib/core/contact.ts';
   import { formatOrganizerCode } from '#lib/core/crypto.ts';
   import { MIN_PARTICIPANTS } from '#lib/core/draw.ts';
+  import { buildShare } from '#lib/core/share.ts';
   import {
     MAX_NAME,
     addExclusion,
@@ -44,6 +45,8 @@
 
   let showCode = $state(false);
   let copiedId = $state<string | null>(null);
+  let sendingId = $state<string | null>(null);
+  const canShare = typeof navigator !== 'undefined' && 'share' in navigator;
   let drawing = $state(false);
   let drawError = $state('');
 
@@ -188,6 +191,43 @@
     session.update(next);
   }
 
+  function shareFor(id: string) {
+    const p = data?.participants.find((x) => x.id === id);
+    const link = p && data && cardLink(location.origin, p);
+    return p && data && link ? { p, link, ...buildShare(data.nombre, p.nombre, link, p) } : null;
+  }
+
+  /** Lo marca como enviado en cuanto se elige un canal (el navegador no puede saber si de verdad se envía). */
+  function markSent(cardId?: string) {
+    if (!cardId || !session) return;
+    session.markSent(cardId).catch(() => {});
+  }
+
+  async function nativeShare(id: string) {
+    const sh = shareFor(id);
+    if (!sh) return;
+    try {
+      await navigator.share({ text: sh.text });
+      markSent(sh.p.cardId);
+      sendingId = null;
+    } catch {
+      /* cancelado */
+    }
+  }
+
+  async function copyMessage(id: string) {
+    const sh = shareFor(id);
+    if (!sh) return;
+    try {
+      await navigator.clipboard.writeText(sh.text);
+      copiedId = id;
+      setTimeout(() => (copiedId = null), 2000);
+      markSent(sh.p.cardId);
+    } catch {
+      prompt('Copia este mensaje:', sh.text);
+    }
+  }
+
   async function copyLink(id: string) {
     const p = data?.participants.find((x) => x.id === id);
     const link = p && cardLink(location.origin, p);
@@ -218,6 +258,9 @@
     clearCurrent();
     goto('/');
   }
+
+  const sentCount = $derived(data ? data.participants.filter((p) => !p.esOrganizador && session?.cards.find((c) => c.id === p.cardId)?.sentAt).length : 0);
+  const toSend = $derived(data ? data.participants.filter((p) => !p.esOrganizador).length : 0);
 
   function statusOf(cardId?: string) {
     const c = session?.cards.find((x) => x.id === cardId);
@@ -351,6 +394,7 @@
       <section class="card">
         <h2>🎉 ¡Sorteo hecho!</h2>
         <p>Envía a cada persona <strong>su enlace personal</strong>. Solo ella podrá ver a quién le toca; tú tampoco lo ves aquí.</p>
+        {#if toSend > 0}<p class="muted" aria-live="polite">Enviados: <strong>{sentCount} de {toSend}</strong></p>{/if}
         <ul class="list">
           {#each data.participants as p (p.id)}
             {@const st = statusOf(p.cardId)}
@@ -365,12 +409,31 @@
               {#if p.esOrganizador}
                 <a class="btn small primary" href={cardLink(location.origin, p) ?? '#'} target="_blank" rel="noopener">Ver el mío</a>
               {:else}
-                <button class="btn small primary" onclick={() => copyLink(p.id)}>{copiedId === p.id ? '✓ Copiado' : 'Copiar enlace'}</button>
+                <button class="btn small primary" aria-expanded={sendingId === p.id} onclick={() => (sendingId = sendingId === p.id ? null : p.id)}>
+                  {st.sent ? 'Reenviar' : 'Enviar'}
+                </button>
+              {/if}
+              {#if sendingId === p.id && !p.esOrganizador}
+                {@const sh = shareFor(p.id)}
+                {#if sh}
+                  <div class="sheet" role="group" aria-label={`Enviar a ${p.nombre}`}>
+                    <div class="muted">Enviar a <strong>{p.nombre}</strong> por:</div>
+                    <div class="channels">
+                      {#if canShare}<button class="btn primary" onclick={() => nativeShare(p.id)}>📲 Elegir app…</button>{/if}
+                      <a class="btn" href={sh.whatsapp} target="_blank" rel="noopener noreferrer" onclick={() => markSent(p.cardId)}>💬 WhatsApp</a>
+                      <a class="btn" href={sh.telegram} target="_blank" rel="noopener noreferrer" onclick={() => markSent(p.cardId)}>✈️ Telegram</a>
+                      <a class="btn" href={sh.sms} onclick={() => markSent(p.cardId)}>✉️ SMS</a>
+                      <a class="btn" href={sh.correo} onclick={() => markSent(p.cardId)}>📧 Correo</a>
+                      <button class="btn" onclick={() => copyMessage(p.id)}>{copiedId === p.id ? '✓ Copiado' : '📋 Copiar mensaje'}</button>
+                    </div>
+                    {#if !p.movil && !p.correo}<p class="muted">Como no tiene móvil ni correo apuntado, elegirás tú el chat al abrir la app.</p>{/if}
+                  </div>
+                {/if}
               {/if}
             </li>
           {/each}
         </ul>
-        <p class="muted">Pega cada enlace en el chat de su dueño (WhatsApp, Telegram, SMS o correo). Pronto podrás enviarlos con un toque.</p>
+        <p class="muted">Pulsa <strong>Enviar</strong>, elige cómo y solo te queda darle a «enviar» en esa app. El mensaje lleva su enlace, no el nombre de su amigo invisible.</p>
       </section>
 
       {#if data.presupuesto || data.fecha || data.mensaje}

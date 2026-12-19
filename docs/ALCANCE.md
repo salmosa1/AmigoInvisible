@@ -1,13 +1,14 @@
 # Amigo Invisible — Documento de alcance
 
-> Versión 1.3 · 19/12/2026 · Estado: **aprobado; fases 1 y 2 hechas**
+> Versión 1.4 · 19/12/2026 · Estado: **aprobado; fases 1, 2 y 3 hechas**
 >
 > Historial: 0.1 propuesta inicial · 0.2 todo gratis y envío asistido ·
 > 0.3 exclusiones en uno o dos sentidos y "no repetir" · 1.0 alojamiento en
 > Cloudflare (servidor gratuito) · **1.1 cifrado de extremo a extremo: el
 > servidor no puede leer ningún dato personal** · **1.2 código de
 > organizador para recuperar el sorteo sin guardar enlaces** · **1.3 ajustes
-> técnicos tras la fase 2 (Workers en lugar de Pages, SvelteKit 3)**.
+> técnicos tras la fase 2 (Workers en lugar de Pages, SvelteKit 3)** · **1.4
+> envío con un toque (fase 3)**.
 
 ## 1. Objetivo
 
@@ -91,19 +92,24 @@ la familia lo entienda sin explicaciones.
 
 **Envío asistido (gratis)**
 - Tras sortear, se ve la lista de participantes y junto a cada uno un botón
-  **"Enviar"**. Al pulsarlo:
-  - En el móvil se abre el menú de compartir del teléfono (el mismo que
-    usas para mandar una foto) con el mensaje ya escrito. Eliges WhatsApp,
-    Telegram, SMS, correo… y la persona.
-  - Si tiene móvil apuntado, hay además un acceso directo a WhatsApp con su
-    chat ya abierto; si tiene correo, uno a correo.
+  **"Enviar"**. Al pulsarlo se despliegan los canales:
+  - **Elegir app…** (en el móvil): abre el menú de compartir del teléfono
+    con el mensaje ya escrito, para elegir WhatsApp, Telegram, SMS, correo…
+  - **WhatsApp**, **SMS** y **Correo**: si la persona tiene móvil o correo
+    apuntado, abren directamente su chat o mensaje; si no, eliges tú el
+    contacto al abrir la app.
+  - **Telegram**: abre Telegram para elegir el chat (Telegram no permite
+    escribir a un número de teléfono desde un enlace).
+  - **Copiar mensaje**.
 - El mensaje lleva el enlace personal, **no el nombre del amigo invisible**:
   > 🎁 ¡Hola Ana! Ya está el sorteo del amigo invisible "Navidad familia 2026".
   > Abre este enlace para ver a quién te toca: https://…
-- Estado de cada participante en la lista: **pendiente → enviado → visto**.
-  "Visto" se marca solo cuando la persona abre su enlace y pulsa
-  "Descubrir".
-- El organizador puede volver a enviar a cualquiera cuando quiera.
+- Estado de cada participante en la lista: **pendiente → enviado → visto**,
+  y un contador "Enviados: 2 de 4". "Enviado" se marca al elegir el canal
+  (el navegador no puede saber si de verdad se llegó a enviar); "visto" se
+  marca solo cuando la persona abre su enlace y pulsa "Descubrir".
+- El botón pasa a decir **"Reenviar"** y se puede usar las veces que haga
+  falta.
 
 **Página del participante**
 - Al abrir su enlace ve una pantalla limpia:
@@ -298,8 +304,8 @@ Pasos (te guiaré en cada uno cuando lleguemos):
 2. **Web (hecho):** crear sorteo, participantes, exclusiones, sortear, página
    del participante, base de datos (en local), enlaces personales para copiar
    y estado «visto».
-3. **Envío y estados:** botón "Enviar", WhatsApp y correo directos,
-   estados pendiente / enviado / visto.
+3. **Envío y estados (hecho):** botón "Enviar" con WhatsApp, Telegram, SMS,
+   correo y menú de compartir; estados pendiente / enviado / visto.
 4. **Año siguiente:** "Nuevo sorteo a partir de este" con "No repetir".
 5. **Publicación:** Cloudflare (cuenta, base de datos, despliegue), cabeceras
    de seguridad, límite de peticiones, verificación en dos pasos en GitHub y

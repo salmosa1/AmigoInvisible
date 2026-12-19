@@ -84,15 +84,40 @@ const SHOTS = process.env.SHOTS_DIR ?? require('node:os').tmpdir();
   // recoger enlaces
   const names = ['Ana', 'Luis', 'Eva', 'Pepe', 'Marta'];
   const links = {};
+  // envío: el botón Enviar abre los canales; los enlaces llevan el contacto apuntado
+  const rowOf = (n) => page.locator('li', { has: page.getByText(n, { exact: true }) });
+  await page.getByText('Enviados: 0 de 4').waitFor();
   for (const n of names) {
     if (n === 'Ana') {
       links[n] = await page.getByRole('link', { name: 'Ver el mío' }).getAttribute('href');
       continue;
     }
-    const li = page.locator('li', { has: page.getByText(n, { exact: true }) });
-    await li.getByRole('button', { name: 'Copiar enlace' }).click();
-    links[n] = await page.evaluate(() => navigator.clipboard.readText());
+    const li = rowOf(n);
+    await li.getByRole('button', { name: 'Enviar', exact: true }).click();
+    if (n === 'Luis') {
+      const wa = new URL(await li.getByRole('link', { name: /WhatsApp/ }).getAttribute('href'));
+      assert.equal(wa.origin + wa.pathname, 'https://wa.me/34600112233');
+      assert.match(wa.searchParams.get('text'), /Hola Luis/);
+      const sms = await li.getByRole('link', { name: /SMS/ }).getAttribute('href');
+      assert.ok(sms.startsWith('sms:+34600112233?&body='));
+      await page.screenshot({ path: SHOTS + '/6b-enviar.png', fullPage: true });
+    }
+    if (n === 'Eva') {
+      const mail = await li.getByRole('link', { name: /Correo/ }).getAttribute('href');
+      assert.ok(mail.startsWith('mailto:eva@correo.com?subject='));
+    }
+    if (n === 'Pepe') {
+      await page.getByText('no tiene móvil ni correo apuntado').waitFor();
+    }
+    await li.getByRole('button', { name: /Copiar mensaje/ }).click();
+    const msg = await page.evaluate(() => navigator.clipboard.readText());
+    assert.ok(msg.includes('Hola ' + n));
+    assert.ok(!msg.includes('Navidad Familia') === false);
+    links[n] = msg.match(/https?:\/\/\S+/)[0];
+    await li.getByText('enviado', { exact: true }).waitFor();
   }
+  await page.getByText('Enviados: 4 de 4').waitFor();
+  await page.screenshot({ path: SHOTS + '/6c-enviados.png', fullPage: true });
   for (const [n, l] of Object.entries(links)) {
     assert.match(l, /\/p\/[\w-]{22}#[\w-]{43}$/, n);
     assert.ok(!/Ana|Luis|Eva|Pepe|Marta/.test(l.replace(BASE, '')), 'sin nombres en el enlace');
