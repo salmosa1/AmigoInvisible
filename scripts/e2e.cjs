@@ -76,7 +76,7 @@ const SHOTS = process.env.SHOTS_DIR ?? require('node:os').tmpdir();
   await page.getByText('Eva → Pepe').waitFor();
   await page.screenshot({ path: SHOTS + '/5-exclusiones.png', fullPage: true });
 
-  await page.getByText('✓ Guardado y cifrado').waitFor();
+  await page.getByText('✓ Guardado').waitFor();
   await page.getByRole('button', { name: /Sortear/ }).click();
   await page.getByText('¡Sorteo hecho!').waitFor();
   await page.screenshot({ path: SHOTS + '/6-sorteado.png', fullPage: true });
@@ -193,7 +193,7 @@ const SHOTS = process.env.SHOTS_DIR ?? require('node:os').tmpdir();
   p2.on('dialog', (d) => d.accept());
   await p2.getByRole('button', { name: /Volver a sortear/ }).click();
   await p2.getByText('¡Sorteo hecho!').waitFor();
-  await p2.getByText('✓ Guardado y cifrado').waitFor();
+  await p2.getByText('✓ Guardado').waitFor();
   const old = await ctx2.newPage();
   await old.goto(links.Luis.startsWith('http') ? links.Luis : BASE + links.Luis);
   await old.getByText('ya no sirve').waitFor();
@@ -223,7 +223,7 @@ const SHOTS = process.env.SHOTS_DIR ?? require('node:os').tmpdir();
   // Devuelve { quién: a quién regala } abriendo el enlace de cada uno
   async function collect(pg, nombres, yo) {
     await pg.getByText('¡Sorteo hecho!').waitFor();
-    await pg.getByText('✓ Guardado y cifrado').waitFor();
+    await pg.getByText('✓ Guardado').waitFor();
     const out = {};
     for (const n of nombres) {
       let link;

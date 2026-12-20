@@ -346,7 +346,7 @@
     <div class="row wrap">
       <div class="savebar grow" class:err={session.saveState === 'error' || session.saveState === 'conflict'} aria-live="polite">
         {#if session.saveState === 'saving'}<span class="spinner"></span> Guardando…
-        {:else if session.saveState === 'saved'}✓ Guardado y cifrado
+        {:else if session.saveState === 'saved'}✓ Guardado
         {:else if session.saveState === 'conflict'}⚠ {session.saveError}
         {:else}⚠ No se pudo guardar. {session.saveError} <button class="btn small" onclick={() => session?.retry()}>Reintentar</button>{/if}
       </div>
