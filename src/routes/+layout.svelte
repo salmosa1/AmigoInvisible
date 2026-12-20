@@ -12,3 +12,4 @@
 
 <div class="topbar"><a href="/">🎁 Amigo invisible</a></div>
 {@render children()}
+<footer class="foot"><a href="/privacidad">Privacidad</a></footer>

@@ -19,7 +19,7 @@
   <div class="hero">
     <div class="gift">🎁</div>
     <h1>Amigo invisible</h1>
-    <p class="muted">Organiza el sorteo en un minuto.<br />Gratis, sin registrarte y con los datos cifrados.</p>
+    <p class="muted">Organiza el sorteo en un minuto.<br />Gratis y sin registrarte.</p>
   </div>
 
   <a class="btn primary big" href="/nuevo">Crear un sorteo</a>
@@ -40,7 +40,4 @@
 
   <p class="center"><a href="/abrir">Ya tengo un código de organizador</a></p>
 
-  <p class="muted center">
-    Los nombres, móviles y resultados se cifran en tu móvil. Ni siquiera el servidor puede leerlos.
-  </p>
 </main>
